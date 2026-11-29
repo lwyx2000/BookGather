@@ -15,6 +15,7 @@ import time
 import urllib.parse
 import urllib.request
 import uuid
+import mobi_convert
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from string import Template
@@ -289,6 +290,7 @@ h1{font-size:24px;margin:0 0 6px}.sub{color:#667085;margin-bottom:20px}
 </head>
 <body><div class="wrap">
 <h1>书籍管理库</h1>
+<div class="sub" style="margin-bottom:10px"><a href="/convert" style="color:#2563eb;text-decoration:none;font-weight:600">MOBI 转 EPUB →</a></div>
 <div class="sub">局域网 APK 下载 · 藏书统计 · 更新时间 ${updated_at}</div>
 <div class="card">
   <h2 style="margin:0 0 10px">Android 安装包</h2>
@@ -445,6 +447,177 @@ def safe_path(filename):
     return os.path.join(DATA_DIR, name)
 
 
+def list_convertibles():
+    """MOBI/AZW3 files in the ebook folder, joined with their library record."""
+    with DB_LOCK:
+        rows = db.execute("SELECT * FROM books WHERE deleted=0 AND type='ebook'").fetchall()
+    by_name = {}
+    for r in rows:
+        b = row_to_book(r)
+        if b.get("filename"):
+            by_name[b["filename"].lower()] = b
+    items = []
+    try:
+        names = sorted(os.listdir(DATA_DIR))
+    except OSError:
+        names = []
+    for name in names:
+        if not mobi_convert.is_mobi(name):
+            continue
+        fp = os.path.join(DATA_DIR, name)
+        if not os.path.isfile(fp):
+            continue
+        epub_name = mobi_convert.target_epub_name(name)
+        epub_fp = os.path.join(DATA_DIR, epub_name)
+        rec = by_name.get(name.lower())
+        items.append({
+            "filename": name,
+            "title": (rec or {}).get("title") or os.path.splitext(name)[0],
+            "filesize": os.path.getsize(fp),
+            "bookId": (rec or {}).get("id"),
+            "epubExists": os.path.isfile(epub_fp),
+            "epubSize": os.path.getsize(epub_fp) if os.path.isfile(epub_fp) else 0,
+        })
+    return items
+
+
+def convert_one(filename, replace=False, force=False):
+    """Convert one MOBI file. Returns a result dict (no exception leaks)."""
+    name = os.path.basename(str(filename or "").replace("\\", "/"))
+    if not mobi_convert.is_mobi(name):
+        return {"ok": False, "error": "unsupported file type"}
+    src = os.path.join(DATA_DIR, name)
+    if not os.path.isfile(src):
+        return {"ok": False, "error": "source file not found"}
+
+    try:
+        res = mobi_convert.convert(src, DATA_DIR, force=force)
+    except Exception as e:
+        return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
+    if not res.get("ok"):
+        return res
+
+    epub_name = res["epub_filename"]
+    result = {
+        "ok": True,
+        "source": name,
+        "epub": epub_name,
+        "mode": res.get("mode"),
+        "size": res.get("size"),
+        "replaced": False,
+        "sourceDeleted": False,
+    }
+    if replace:
+        ts = now_iso()
+        with DB_LOCK:
+            row = db.execute(
+                "SELECT * FROM books WHERE lower(filename)=lower(?) AND deleted=0", (name,)
+            ).fetchone()
+            if row:
+                note = (row["note"] or "")
+                tag = "mobi→epub"
+                if tag not in note:
+                    note = (note + " · " + tag).strip(" ·")
+                db.execute(
+                    "UPDATE books SET filename=?,filesize=?,note=?,updated_at=? WHERE id=?",
+                    (epub_name, res.get("size"), note, ts, row["id"]),
+                )
+                db.commit()
+                result["bookId"] = row["id"]
+                result["replaced"] = True
+                # Only delete the source when a matching library record was updated,
+                # so the book never disappears from the library.
+                try:
+                    os.remove(src)
+                    result["sourceDeleted"] = True
+                except OSError:
+                    pass
+            else:
+                # No library record for this file: keep the source so nothing is lost.
+                result["note"] = "书库中无对应记录，已生成 epub 但未删除原 mobi（请先导入该书）"
+    return result
+
+
+def render_convert_page():
+    has_lib, lib_err = mobi_convert.available()
+    lib_state = ("<span class='ok'>就绪</span>" if has_lib
+                 else "<span class='bad'>未安装 mobi 库: %s</span>" % html.escape(lib_err))
+    return Template('''<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>格式转换 · MOBI 转 EPUB</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#1f2329;background:#f5f6f8}
+*{box-sizing:border-box}body{margin:0;padding:24px 16px}.wrap{max-width:1000px;margin:0 auto}
+h1{font-size:24px;margin:0 0 6px}.sub{color:#667085;margin-bottom:18px}
+.nav a{color:#2563eb;text-decoration:none;margin-right:16px;font-size:13px}
+.card{background:#fff;border:1px solid #e4e7ec;border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+table{width:100%%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #eaecf0;vertical-align:middle}
+th{color:#667085;font-weight:600}.title{font-weight:600}.fname{color:#475467;font-size:12px;word-break:break-all}
+.sz{color:#667085;white-space:nowrap}.badge{display:inline-block;border-radius:10px;padding:2px 8px;font-size:11px;background:#f2f4f7;color:#475467}
+.badge.ok{background:#ecfdf3;color:#067647}.badge.bad{background:#fef3f2;color:#b42318}
+.btn{border:1px solid #d0d5dd;border-radius:8px;padding:7px 12px;background:#fff;color:#344054;font-weight:600;font-size:12px;cursor:pointer}
+.btn.primary{background:#2563eb;border-color:#2563eb;color:#fff}.btn:disabled{opacity:.5;cursor:default}
+.opt{display:flex;align-items:center;gap:8px;font-size:13px;color:#344054;margin-bottom:14px}
+.msg{font-size:12px;margin-top:4px}.msg.ok{color:#067647}.msg.bad{color:#b42318}
+.empty{padding:28px;text-align:center;color:#98a2b3}
+</style>
+</head>
+<body><div class="wrap">
+<div class="nav"><a href="/">← 书库首页</a></div>
+<h1>格式转换</h1>
+<div class="sub">把书库里的 MOBI / AZW3 转成 EPUB · mobi 库状态：${lib_state}</div>
+<div class="card">
+  <label class="opt"><input type="checkbox" id="replace"> 转换成功后删除原 mobi 文件，并把书库记录改为 epub（保留阅读状态/标签；不勾选则只生成 epub）</label>
+  <label class="opt"><input type="checkbox" id="force"> 强制重新转换（即使 epub 已存在也重新生成，用于修复损坏的旧 epub）</label>
+  <div id="list"></div>
+</div>
+</div>
+<script>
+const listEl = document.getElementById('list');
+const replaceEl = document.getElementById('replace');
+const forceEl = document.getElementById('force');
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function fmt(n){n=Number(n)||0;return n>=1048576?(n/1048576).toFixed(1)+' MB':(n/1024).toFixed(0)+' KB';}
+async function load(){
+  listEl.innerHTML='<div class="empty">加载中…</div>';
+  let data;
+  try{const r=await fetch('/api/convert/list');data=await r.json();}
+  catch(e){listEl.innerHTML='<div class="empty">加载失败：'+esc(e)+'</div>';return;}
+  const items=data.items||[];
+  if(!items.length){listEl.innerHTML='<div class="empty">ebook 目录里没有 MOBI / AZW3 文件</div>';return;}
+  let h='<table><thead><tr><th>书名 / 文件</th><th>大小</th><th>状态</th><th>操作</th></tr></thead><tbody>';
+  for(const it of items){
+    const st=it.epubExists?'<span class="badge ok">epub 已存在</span>':'<span class="badge">待转换</span>';
+    h+='<tr><td><div class="title">'+esc(it.title)+'</div><div class="fname">'+esc(it.filename)+'</div></td>'
+      +'<td class="sz">'+fmt(it.filesize)+'</td><td>'+st+'<div class="msg" id="msg-'+esc(it.filename)+'"></div></td>'
+      +'<td><button class="btn primary" onclick="run(\\''+esc(it.filename).replace(/'/g,"\\\\'")+'\\',this)">'
+      +(it.epubExists?'替换书库 / 删除原文件':'转换为 EPUB')+'</button></td></tr>';
+  }
+  listEl.innerHTML=h+'</tbody></table>';
+}
+async function run(filename,btn){
+  const msg=document.getElementById('msg-'+filename);
+  btn.disabled=true;msg.className='msg';msg.textContent='转换中，请稍候…（大文件可能要几十秒）';
+  try{
+    const r=await fetch('/api/convert',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({filename:filename,replace:replaceEl.checked,force:forceEl.checked})});
+    const d=await r.json();
+    if(d.ok){msg.className='msg ok';msg.textContent='完成：'+d.epub+'（'+(d.mode||'')+'）'
+      + (d.sourceDeleted?' · 原文件已删除':'') + (d.note?' · '+d.note:'');}
+    else{msg.className='msg bad';msg.textContent='失败：'+(d.error||'未知错误');}
+  }catch(e){msg.className='msg bad';msg.textContent='请求失败：'+esc(e);}
+  btn.disabled=false;
+  await load();
+}
+load();
+</script>
+</body></html>''').substitute(lib_state=lib_state)
+
+
 def send_json(handler, code, obj):
     body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
     handler.send_response(code)
@@ -484,6 +657,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/stats":
             return send_json(self, 200, compute_stats(active_books()))
 
+        if path == "/api/convert/list":
+            return send_json(self, 200, {"items": list_convertibles()})
+
+        if path == "/convert":
+            return self.send_html(render_convert_page())
+
         if path == "/api/app/version":
             return send_json(self, 200, read_app_version())
 
@@ -493,6 +672,7 @@ class Handler(BaseHTTPRequestHandler):
                 "docs": [
                     "/api/health", "/api/stats", "/api/app/version",
                     "/api/books", "/api/isbn/{isbn}", "/api/files/{filename}",
+                    "/api/convert/list", "/api/convert (POST)", "/convert",
                     "/download"
                 ],
             })
@@ -602,6 +782,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+
+        if path == "/api/convert":
+            body = self.read_json()
+            result = convert_one(
+                body.get("filename"),
+                replace=bool(body.get("replace")),
+                force=bool(body.get("force")),
+            )
+            return send_json(self, 200 if result.get("ok") else 400, result)
 
         if path == "/api/books" or path == "/api/sync":
             body = self.read_json()

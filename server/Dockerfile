@@ -6,8 +6,9 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 COPY server.py /app/server.py
+COPY mobi_convert.py /app/mobi_convert.py
 
-RUN mkdir -p /data/covers
+RUN pip install --no-cache-dir mobi && mkdir -p /data/covers
 
 EXPOSE 8102
 CMD ["python", "-u", "server.py"]
