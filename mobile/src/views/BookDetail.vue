@@ -15,13 +15,103 @@ const syncing = ref(false)
 // 否则会把电脑上刚归好的系列清空（本地还没同步到那个分组）。
 const seriesTouched = ref(false)
 
+// 「整段粘贴书目信息」：粘贴豆瓣/书页上连在一起的文字，点确认后拆进下面各栏
+const pasteText = ref('')
+const pasteResult = ref(0)
+
 const form = reactive({
+  // 新增的书目字段先给默认值，再让 book 里已有的值覆盖
+  translator: '',
+  imprint: '',
+  pub_date: '',
+  binding: '',
+  price: '',
   ...props.book,
   // 有进度但没标状态的书，详情里也显示成「在读」，和书架保持一致
   status: props.book.status || effectiveStatus(props.book),
   series: props.book.series || '',
   tagText: (props.book.tags || []).join('、')
 })
+
+// 标签 → form 字段。顺序无关，靠长度降序匹配，避免「出品」抢在「出品方」前面。
+const LABEL_ENTRIES = [
+  ['出版时间', 'pub_date'], ['出版日期', 'pub_date'], ['出版年月', 'pub_date'], ['出版年', 'pub_date'],
+  ['出品公司', 'imprint'], ['出品方', 'imprint'], ['出品', 'imprint'],
+  ['出版社', 'publisher'], ['出版公司', 'publisher'],
+  ['作者', 'author'], ['著者', 'author'],
+  ['译者', 'translator'], ['翻译', 'translator'],
+  ['书名', 'title'], ['标题', 'title'],
+  ['isbn', 'isbn'],
+  ['页数', 'pages'], ['页码', 'pages'],
+  ['装帧', 'binding'], ['装订', 'binding'],
+  ['定价', 'price'], ['价格', 'price'], ['售价', 'price']
+]
+const LABEL_MAP = Object.fromEntries(LABEL_ENTRIES.map(([label, key]) => [label.toLowerCase(), key]))
+const LABEL_RE = new RegExp(
+  '(' + LABEL_ENTRIES.map(([label]) => label).sort((a, b) => b.length - a.length).join('|') + ')',
+  'gi'
+)
+
+/**
+ * 把「作者张三译者李四出版社XX出版社出品方YY……」这种连写的书目文字拆成字段。
+ * 难点：值里可能自带标签词（如出版社名「浙江科学技术出版社」里的「出版社」）——
+ * 处理办法是：某标签解析出的值为空、且上一个标签与它相同，就把这个标签词并回上一个值。
+ */
+function parseBookMeta(text) {
+  const matches = []
+  let m
+  LABEL_RE.lastIndex = 0
+  while ((m = LABEL_RE.exec(text)) !== null) {
+    matches.push({
+      key: LABEL_MAP[m[1].toLowerCase()],
+      label: m[1],
+      start: m.index,
+      end: m.index + m[1].length
+    })
+  }
+  const segments = []
+  for (let i = 0; i < matches.length; i++) {
+    const cur = matches[i]
+    const nextStart = i + 1 < matches.length ? matches[i + 1].start : text.length
+    const value = text.slice(cur.end, nextStart).replace(/^[\s:：,，、\-—]+/, '').trim()
+    segments.push({ ...cur, value })
+  }
+  const merged = []
+  for (const seg of segments) {
+    const prev = merged[merged.length - 1]
+    if (!seg.value && prev && prev.key === seg.key) {
+      prev.value += seg.label // 「浙江科学技术」+「出版社」
+      continue
+    }
+    if (seg.value) merged.push({ ...seg })
+  }
+  const out = {}
+  for (const seg of merged) if (!(seg.key in out)) out[seg.key] = seg.value
+  return out
+}
+
+function applyPastedMeta() {
+  const parsed = parseBookMeta(pasteText.value || '')
+  const keys = Object.keys(parsed)
+  if (!keys.length) {
+    showToast('没识别到可填写的字段，请检查粘贴内容', 2500)
+    return
+  }
+  for (const [key, value] of Object.entries(parsed)) {
+    if (key === 'pub_date') {
+      form.pub_date = value
+      const year = value.match(/(19|20)\d{2}/)
+      if (year) form.year = Number(year[0])
+    } else if (key === 'pages') {
+      const n = Number(value.replace(/[^\d]/g, ''))
+      if (n) form.pages = n
+    } else if (key in form) {
+      form[key] = value
+    }
+  }
+  pasteResult.value = keys.length
+  showToast(`已识别 ${keys.length} 项并填入下方，确认无误后点「保存」`, 3000)
+}
 const coverSrc = useCoverSrc(() => form.cover_url)
 
 function formatSize(bytes) {
@@ -150,23 +240,44 @@ async function syncCover(force = false) {
           </span>
         </div>
 
+        <!-- 整段粘贴书目信息：一次填入下面所有字段 -->
+        <div class="paste-meta">
+          <label>整段粘贴书目信息</label>
+          <textarea
+            v-model="pasteText"
+            rows="4"
+            placeholder="把豆瓣/书页上连在一起的文字直接粘进来，例如：&#10;作者杰拉尔德·德雷尔译者赵学坤出版社浙江科学技术出版社出品方湛庐文化出版时间2024-4ISBN9787573911667页数1048装帧平装定价229.90元"
+          ></textarea>
+          <div class="paste-meta-bar">
+            <span class="muted">{{ pasteResult ? `已填入 ${pasteResult} 项，请核对下方` : '点确认后自动拆进下方各栏' }}</span>
+            <button class="btn sm" @click="applyPastedMeta">确认填入</button>
+          </div>
+        </div>
+
         <label>书名</label>
         <input v-model="form.title" />
         <label>作者</label>
         <input v-model="form.author" />
+        <label>译者</label>
+        <input v-model="form.translator" />
         <label>出版社</label>
         <input v-model="form.publisher" />
+        <label>出品方</label>
+        <input v-model="form.imprint" />
+        <div class="row">
+          <div style="flex: 1"><label>出版时间</label><input v-model="form.pub_date" placeholder="如 2024-4" /></div>
+          <div style="flex: 1"><label>出版年</label><input v-model.number="form.year" type="number" /></div>
+        </div>
+        <label>ISBN</label>
+        <input v-model="form.isbn" />
+        <div class="row">
+          <div style="flex: 1"><label>页数</label><input v-model.number="form.pages" type="number" /></div>
+          <div style="flex: 1"><label>装帧</label><input v-model="form.binding" placeholder="如 平装" /></div>
+        </div>
+        <label>定价</label>
+        <input v-model="form.price" placeholder="如 229.90元" />
 
-        <template v-if="form.type === 'physical'">
-          <label>ISBN</label>
-          <input v-model="form.isbn" />
-          <div class="row">
-            <div style="flex: 1"><label>出版年</label><input v-model.number="form.year" type="number" /></div>
-            <div style="flex: 1"><label>页数</label><input v-model.number="form.pages" type="number" /></div>
-          </div>
-        </template>
-
-        <template v-else>
+        <template v-if="form.type === 'ebook'">
           <label>电子书文件</label>
           <div class="file-info">
             <span class="file-name">{{ form.filename || '未关联文件' }}</span>

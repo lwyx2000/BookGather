@@ -107,6 +107,12 @@ db.executescript(
         note TEXT,
         -- 丛书/系列名：同一套书的系列名相同，书架上折叠成一个文件夹
         series TEXT,
+        -- 书目扩展信息：App 详情页「整段粘贴解析」填入
+        translator TEXT,
+        imprint TEXT,
+        pub_date TEXT,
+        binding TEXT,
+        price TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         deleted INTEGER NOT NULL DEFAULT 0
@@ -155,6 +161,12 @@ with DB_LOCK:
         # 上次「补封面」尝试的时间与结果：试过没补到的书 7 天内不再重复联网
         ("enrich_at", "enrich_at TEXT"),
         ("enrich_hit", "enrich_hit INTEGER DEFAULT 0"),
+        # App「整段粘贴解析」新增的书目字段
+        ("translator", "translator TEXT"),
+        ("imprint", "imprint TEXT"),
+        ("pub_date", "pub_date TEXT"),
+        ("binding", "binding TEXT"),
+        ("price", "price TEXT"),
     ):
         if _name not in _cols:
             db.execute("ALTER TABLE books ADD COLUMN " + _ddl)
@@ -342,6 +354,11 @@ def apply_changes(changes):
                 "tags": json.dumps(tags, ensure_ascii=False),
                 "note": b.get("note"),
                 "series": clean_series(b.get("series")),
+                "translator": b.get("translator"),
+                "imprint": b.get("imprint"),
+                "pub_date": b.get("pub_date"),
+                "binding": b.get("binding"),
+                "price": b.get("price"),
                 "updated_at": ts,
                 "deleted": 0,
             }
