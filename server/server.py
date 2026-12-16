@@ -2111,7 +2111,7 @@ def send_json(handler, code, obj):
     handler.send_header("Access-Control-Allow-Origin", "*")
     handler.send_header("Cache-Control", "no-store")
     handler.end_headers()
-    handler.wfile.write(body)
+    handler._write_body(body)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -2130,6 +2130,22 @@ class Handler(BaseHTTPRequestHandler):
     def read_json(self):
         n = int(self.headers.get("Content-Length") or 0)
         return json.loads(self.rfile.read(n).decode("utf-8")) if n else {}
+
+    def _write_body(self, data):
+        """统一写出响应体；HEAD 请求只发头不发 body。"""
+        if not getattr(self, "_head_only", False) and data:
+            self.wfile.write(data)
+
+    def do_HEAD(self):
+        """KOReader 等 OPDS 客户端会先 HEAD 预检资源，不支持会拿到 501 而报「无法获得书目信息」。
+
+        复用 do_GET 的路由逻辑发出完全一致的响应头，但置位标志让 _write_body 跳过正文。
+        """
+        self._head_only = True
+        try:
+            self.do_GET()
+        finally:
+            self._head_only = False
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
@@ -2293,7 +2309,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(body)
+        self._write_body(body)
 
     def send_xml(self, content, ctype=OPDS_NAV_CT):
         body = content.encode("utf-8")
@@ -2303,7 +2319,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(body)
+        self._write_body(body)
 
     def send_file(self, fp, download=False, ctype=None, download_name=None):
         if not os.path.isfile(fp):
@@ -2340,15 +2356,16 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + name)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
-        with open(fp, "rb") as f:
-            f.seek(start)
-            remaining = length
-            while remaining > 0:
-                chunk = f.read(min(65536, remaining))
-                if not chunk:
-                    break
-                self.wfile.write(chunk)
-                remaining -= len(chunk)
+        if not getattr(self, "_head_only", False):
+            with open(fp, "rb") as f:
+                f.seek(start)
+                remaining = length
+                while remaining > 0:
+                    chunk = f.read(min(65536, remaining))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
