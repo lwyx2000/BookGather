@@ -19,7 +19,7 @@ import { getIframeDoc } from "../../utils/reader/docUtil";
 import PopupBox from "../../components/popups/popupBox";
 import Note from "../../models/Note";
 import PageWidget from "../pageWidget";
-import { getPageWidth, scrollContents } from "../../utils/common";
+import { getPageWidth, scrollContents, getScrollProgress } from "../../utils/common";
 import _ from "underscore";
 import {
   BookHelper,
@@ -102,6 +102,12 @@ class Viewer extends React.Component<ViewerProps, ViewerState> {
     area.addEventListener("scroll", this.handlePageScroll, { passive: true });
   };
   handlePageScroll = () => {
+    // scroll 模式下库的 getProgress()/percentage 都不随滚动更新，这里按滚动位置实时刷新百分比，
+    // 供进度条和页码显示共用。
+    if (this.getReaderMode() === "scroll") {
+      const { percent } = getScrollProgress();
+      this.props.handlePercentage(percent);
+    }
     if (this.scrollTimer) clearTimeout(this.scrollTimer);
     this.scrollTimer = setTimeout(() => this.handleLocation(), 700);
   };
@@ -256,6 +262,10 @@ class Viewer extends React.Component<ViewerProps, ViewerState> {
 
     rendition.on("rendered", async () => {
       this.handleLocation();
+      if (this.getReaderMode() === "scroll") {
+        const { percent } = getScrollProgress();
+        this.props.handlePercentage(percent);
+      }
       // iframe 可能在翻页/重建后被替换，主题样式需要重新注入
       applyReaderTheme();
       let bookLocation: {

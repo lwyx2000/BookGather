@@ -37,6 +37,46 @@ export const sleep = (time: number) => {
   return new Promise((resolve) => setTimeout(resolve, time));
 };
 
+/**
+ * 连续滚动（scroll）模式下的阅读进度。
+ *
+ * kookit 的 rendition.getProgress() 只在横向分页（single/double）模式下有效：
+ * scroll 模式下它把 totalPage 硬编码为 1，currentPage 取 body.scrollLeft/clientWidth，
+ * 而纵向滚动时 scrollLeft 恒为 0，所以页码永远显示 1/1。
+ * 这里直接按 #page-area 的纵向滚动位置计算，一屏视作一页，供页码与百分比共用。
+ */
+export const getScrollProgress = (): {
+  percent: number;
+  currentPage: number;
+  totalPage: number;
+} => {
+  const area = document.getElementById("page-area");
+  if (!area) return { percent: 0, currentPage: 0, totalPage: 0 };
+  const viewport = area.clientHeight || 1;
+  const maxScroll = area.scrollHeight - viewport;
+  if (maxScroll <= 0) return { percent: 1, currentPage: 1, totalPage: 1 };
+  const scrollTop = Math.max(0, Math.min(area.scrollTop, maxScroll));
+  return {
+    percent: Math.min(1, Math.max(0, scrollTop / maxScroll)),
+    currentPage: Math.floor(scrollTop / viewport) + 1,
+    totalPage: Math.ceil(area.scrollHeight / viewport),
+  };
+};
+
+/** scroll 模式下整页翻页：对齐到视口边界，瞬时跳转（不是平滑滚动）。 */
+export const flipScrollPage = (direction: -1 | 1): number => {
+  const area = document.getElementById("page-area");
+  if (!area) return 0;
+  const viewport = area.clientHeight || 1;
+  const maxScroll = area.scrollHeight - viewport;
+  const nextTop = Math.max(
+    0,
+    Math.min(maxScroll, (Math.floor(area.scrollTop / viewport) + direction) * viewport)
+  );
+  area.scrollTo({ top: nextTop, behavior: "auto" });
+  return nextTop;
+};
+
 export const scrollContents = (chapterTitle: string, chapterHref: string) => {
   if (!chapterHref) return;
 
