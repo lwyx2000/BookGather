@@ -10,7 +10,7 @@ pipeline {
         stage('Checkout') {
             steps {
                 git url: 'git@github.com:lwyx2000/koodo-reader.git',
-                     branch: 'dev'
+                     branch: 'master'
             }
         }
 
