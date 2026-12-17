@@ -1,4 +1,13 @@
-/* 阅读器：全屏沉浸式，三套背景（纸白 / 暖黄 / 夜间） */
+/* 阅读器：全屏沉浸式，四套背景（纸白 / 护眼 / 暖黄 / 夜间） */
+
+/* 颜色映射滤镜定义容器：不占布局、不可见 */
+.rd-filters {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
 
 .reader {
   position: fixed;
@@ -15,6 +24,17 @@
   --rd-chrome: rgba(244, 239, 228, 0.94);
   --rd-accent: #9d5327;
   --rd-panel: #fbf7ee;
+}
+
+/* 护眼：淡绿底 + 深墨字，和桌面端拾卷一致 */
+.reader[data-rd-theme="eye"] {
+  --rd-bg: #e9f0e7;
+  --rd-ink: #2c352e;
+  --rd-dim: #6f7b70;
+  --rd-line: rgba(44, 53, 46, 0.14);
+  --rd-chrome: rgba(233, 240, 231, 0.94);
+  --rd-accent: #4a7a3a;
+  --rd-panel: #f2f7ef;
 }
 
 .reader[data-rd-theme="sepia"] {
@@ -245,18 +265,38 @@
   display: block;
 }
 
-/* 夜间看 PDF：纸面本身是白的，整页压暗一点，避免暗房里一屏白光 */
+/* 护眼看 PDF：像素级映射，白底->淡绿、墨线保留黑（同 WPS） */
+.reader[data-rd-theme="eye"] .pdf-page {
+  background: #e9f0e7;
+  box-shadow: 0 1px 6px rgba(40, 60, 40, 0.16);
+}
+
+.reader[data-rd-theme="eye"] .pdf-page canvas {
+  filter: url(#rd-eye-filter);
+}
+
+/* 夜间看 PDF：像素级反相映射，白底->各档深底、墨线->浅字（同 PC 版机制） */
 .reader[data-rd-theme="night"] .pdf-page {
-  filter: brightness(0.68) contrast(1.02);
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
 }
-
-.reader[data-rd-theme="night"][data-night-level="soft"] .pdf-page {
-  filter: brightness(0.56) contrast(1.02);
+.reader[data-rd-theme="night"] .pdf-page canvas {
+  filter: url(#rd-night-normal-filter);
 }
-
+.reader[data-rd-theme="night"][data-night-level="soft"] .pdf-page canvas {
+  filter: url(#rd-night-soft-filter);
+}
+.reader[data-rd-theme="night"][data-night-level="deep"] .pdf-page canvas {
+  filter: url(#rd-night-deep-filter);
+}
+/* 容器白底在夜间随各档变深，避免 canvas 留白边 */
+.reader[data-rd-theme="night"] .pdf-page {
+  background: #14120f;
+}
+.reader[data-rd-theme="night"][data-night-level="soft"] .pdf-page {
+  background: #080706;
+}
 .reader[data-rd-theme="night"][data-night-level="deep"] .pdf-page {
-  filter: brightness(0.44) contrast(1.02);
+  background: #000000;
 }
 
 .text-page {
@@ -356,17 +396,20 @@
   background: #111;
 }
 
-/* 夜间看漫画：扫描页大多是白纸，压暗一档避免暗房里刺眼 */
+/* 护眼看漫画：像素级映射，白纸->淡绿、墨线保留黑（同 WPS） */
+.reader[data-rd-theme="eye"] .cbz-page {
+  filter: url(#rd-eye-filter);
+}
+
+/* 夜间看漫画：像素级反相映射，白纸->各档深底、墨线->浅字（同 PC 版机制） */
 .reader[data-rd-theme="night"] .cbz-page {
-  filter: brightness(0.72) saturate(0.9);
+  filter: url(#rd-night-normal-filter);
 }
-
 .reader[data-rd-theme="night"][data-night-level="soft"] .cbz-page {
-  filter: brightness(0.6) saturate(0.86);
+  filter: url(#rd-night-soft-filter);
 }
-
 .reader[data-rd-theme="night"][data-night-level="deep"] .cbz-page {
-  filter: brightness(0.46) saturate(0.82);
+  filter: url(#rd-night-deep-filter);
 }
 
 .rd-loading,

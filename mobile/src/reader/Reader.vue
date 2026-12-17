@@ -154,6 +154,7 @@ const percentText = computed(() => {
 
 const themeOptions = [
   { key: 'paper', label: '纸白' },
+  { key: 'eye', label: '护眼' },
   { key: 'sepia', label: '暖黄' },
   { key: 'night', label: '夜间' }
 ]
@@ -588,6 +589,40 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="reader" :data-rd-theme="settings.theme" :data-night-level="settings.nightLevel">
+    <!-- 护眼/夜间对 PDF 与漫画扫描页做像素级颜色映射（白底->淡绿/深底，墨线保留） -->
+    <svg class="rd-filters" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <filter id="rd-eye-filter" color-interpolation-filters="sRGB">
+          <feColorMatrix type="matrix" values="
+            0.9137 0 0 0 0
+            0 0.9412 0 0 0
+            0 0 0.9059 0 0
+            0 0 0 1 0" />
+        </filter>
+        <!-- 夜间三档：白底->各档深底、墨线->各档浅字，和正文配色精确一致（同 PC 版映射机制） -->
+        <filter id="rd-night-normal-filter" color-interpolation-filters="sRGB">
+          <feColorMatrix type="matrix" values="
+            -0.7098 0 0 0 0.7882
+            0 -0.6784 0 0 0.7490
+            0 0 -0.6314 0 0.6902
+            0 0 0 1 0" />
+        </filter>
+        <filter id="rd-night-soft-filter" color-interpolation-filters="sRGB">
+          <feColorMatrix type="matrix" values="
+            -0.6784 0 0 0 0.7098
+            0 -0.6392 0 0 0.6667
+            0 0 -0.5882 0 0.6118
+            0 0 0 1 0" />
+        </filter>
+        <filter id="rd-night-deep-filter" color-interpolation-filters="sRGB">
+          <feColorMatrix type="matrix" values="
+            -0.6157 0 0 0 0.6157
+            0 -0.5765 0 0 0.5765
+            0 0 -0.5216 0 0.5216
+            0 0 0 1 0" />
+        </filter>
+      </defs>
+    </svg>
     <header class="rd-top" :class="{ hide: !chrome }">
       <button class="rd-icon" @click="emit('close')" aria-label="返回">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
