@@ -22,23 +22,45 @@ let destroyed = false
 const THEME = {
   paper: { color: '#2f2a24', bg: '#f4efe4', link: '#9d5327' },
   sepia: { color: '#4a3b26', bg: '#efe2c9', link: '#8a5a12' },
+  eye: { color: '#2b2a24', bg: '#e9f0e7', link: '#8a5a12' },
   night: { color: '#c9bfb0', bg: '#14120f', link: '#d99a63' }
+}
+
+// EPUB 的正文是 iframe 里的 HTML 文字，护眼/夜间靠上面的纸面色+文字色即可生效；
+// 但书里的插图多是白底扫描图，和 PDF/漫画一样必须做像素级颜色映射才不会一片白/刺眼。
+// iframe 是独立文档，引用不到父组件的 #rd-*-filter，所以这里把 feColorMatrix 内联成
+// data-URI；关键坑：滤镜 URL 必须带 #filterid 片段标识，否则浏览器不作用（已实测）。
+function svgMatrixFilter(values) {
+  const svg =
+    "<svg xmlns='http://www.w3.org/2000/svg'><filter id='sj' color-interpolation-filters='sRGB'>" +
+    "<feColorMatrix type='matrix' values='" + values + "'/></filter></svg>"
+  return 'url("data:image/svg+xml;base64,' + btoa(svg) + '#sj")'
+}
+// 与 Reader.vue / PC 端完全相同的四套矩阵：护眼白->淡绿；夜间三档白->深底、墨->浅字
+const IMG_FILTER = {
+  eye: svgMatrixFilter('0.9137 0 0 0 0 0 0.9412 0 0 0 0 0 0.9059 0 0 0 0 0 1 0'),
+  normal: svgMatrixFilter('-0.670 0 0 0 0.780 0 -0.678 0 0 0.800 0 0 -0.691 0 0.824 0 0 0 1 0'),
+  soft: svgMatrixFilter('-0.6784 0 0 0 0.7098 0 -0.6392 0 0 0.6667 0 0 -0.5882 0 0.6118 0 0 0 1 0'),
+  deep: svgMatrixFilter('-0.6157 0 0 0 0.6157 0 -0.5765 0 0 0.5765 0 0 -0.5216 0 0.5216 0 0 0 1 0')
 }
 
 // 夜间亮度档位：正文色、纸面色、插图滤镜一起变，和 reader.css 三档一一对应。
 // 关键：iframe 自己要有实色背景，光靠父容器透出来在部分 WebView 上会露白。
 const NIGHT_LEVELS = {
-  normal: { color: '#c9bfb0', bg: '#14120f', link: '#d99a63', img: 'brightness(0.82) saturate(0.9)' },
-  soft: { color: '#b5aa9c', bg: '#080706', link: '#c68a55', img: 'brightness(0.7) saturate(0.86)' },
-  deep: { color: '#9d9385', bg: '#000000', link: '#b8804c', img: 'brightness(0.6) saturate(0.82)' }
+  normal: { color: '#c9bfb0', bg: '#14120f', link: '#d99a63', img: IMG_FILTER.normal },
+  soft: { color: '#b5aa9c', bg: '#080706', link: '#c68a55', img: IMG_FILTER.soft },
+  deep: { color: '#9d9385', bg: '#000000', link: '#b8804c', img: IMG_FILTER.deep }
 }
 
 function themeRules() {
   const isNight = props.settings.theme === 'night'
+  const isEye = props.settings.theme === 'eye'
   const level = NIGHT_LEVELS[props.settings.nightLevel] || NIGHT_LEVELS.soft
   const t = isNight ? { ...THEME.night, ...level } : THEME[props.settings.theme] || THEME.paper
-  // 夜间书里的插图常常是白底扫描图，跟着纸面一起压暗，不然一翻页就一片白
-  const imgFilter = isNight ? { filter: level.img } : {}
+  // 插图做像素级映射：护眼白底->淡绿；夜间白底->深底、墨线->浅字；纸白/暖黄不动
+  let imgFilter = {}
+  if (isNight) imgFilter = { filter: level.img }
+  else if (isEye) imgFilter = { filter: IMG_FILTER.eye }
   return {
     html: { background: t.bg },
     body: {
