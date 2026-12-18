@@ -1,14 +1,14 @@
 {
-  "version": "1.5.49",
-  "versionCode": 2,
+  "version": "1.5.50",
+  "versionCode": 3,
   "filename": "book-library-compat.apk",
   "notes": [
-    "修复部分老设备（如 Android 6/8）打开白屏的问题：前端脚本降级并加入加载诊断",
+    "修复老设备（如小米8/Android 10 的 Chrome 83 WebView）打开白屏的问题",
     "兼容版：支持 Android 6.0 及以上老设备，保留登录、看书、进度同步核心功能",
     "独立安装包，可与标准版同时安装；更新只在兼容版通道内进行，不与标准版互相提示",
     "精简掉扫码入库、分享等非核心功能以适配老设备"
   ],
-  "builtAt": "2026-12-18T15:32:55.036Z",
-  "size": 5736084,
-  "sha256": "d71c4528479d7cb1da6caa60a18fa1202b78ed54f272906d8f733d56d7e19d43"
+  "builtAt": "2026-12-18T15:45:13.795Z",
+  "size": 5735264,
+  "sha256": "95f16c22a72072f6bb2e075ac0d7893710fa56b19999de1be5b19669a2bcb56c"
 }

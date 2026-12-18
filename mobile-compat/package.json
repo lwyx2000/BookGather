@@ -1,9 +1,9 @@
 {
   "name": "bookgather-mobile-compat",
-  "version": "1.5.49",
-  "androidVersionCode": 2,
+  "version": "1.5.50",
+  "androidVersionCode": 3,
   "androidCurrentNotes": [
-    "修复部分老设备（如 Android 6/8）打开白屏的问题：前端脚本降级并加入加载诊断",
+    "修复老设备（如小米8/Android 10 的 Chrome 83 WebView）打开白屏的问题",
     "兼容版：支持 Android 6.0 及以上老设备，保留登录、看书、进度同步核心功能",
     "独立安装包，可与标准版同时安装；更新只在兼容版通道内进行，不与标准版互相提示",
     "精简掉扫码入库、分享等非核心功能以适配老设备"

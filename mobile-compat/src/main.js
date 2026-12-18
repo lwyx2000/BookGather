@@ -1,3 +1,12 @@
+// 老 WebView（如 Chrome 83）会抛出 ResizeObserver loop limit exceeded，
+// 这是浏览器布局计算的良性提示、不影响渲染，吞掉避免干扰。
+window.addEventListener('error', function (e) {
+  if (e && typeof e.message === 'string' && e.message.indexOf('ResizeObserver loop limit') !== -1) {
+    e.stopImmediatePropagation && e.stopImmediatePropagation();
+    e.preventDefault && e.preventDefault();
+  }
+});
+
 import { watch } from 'vue'
 import { createApp } from 'vue'
 import App from './App.vue'
