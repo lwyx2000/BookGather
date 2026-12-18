@@ -28,6 +28,7 @@ import type { ServerBook } from "../../services/libraryApi";
 import {
   assignSeries,
   bookCoverUrl,
+  compareBookRecency,
   enrichAll,
   formatSize,
 } from "../../services/libraryApi";
@@ -37,7 +38,7 @@ import { invalidateProgressCache } from "../../utils/reader/readerProgress";
 type SortKey = "recent" | "title" | "author" | "size";
 
 const SORTS: { key: SortKey; label: string }[] = [
-  { key: "recent", label: "最近更新" },
+  { key: "recent", label: "最近阅读" },
   { key: "title", label: "按书名" },
   { key: "author", label: "按作者" },
   { key: "size", label: "按文件大小" },
@@ -73,7 +74,9 @@ export default function EbookPage() {
     if (need === "author") base = base.filter((b) => !(b.author || "").trim());
     const filtered = applyFilters(base, status, tag);
     const sorted = [...filtered];
-    if (sort === "title") {
+    if (sort === "recent") {
+      sorted.sort(compareBookRecency);
+    } else if (sort === "title") {
       sorted.sort((a, b) => a.title.localeCompare(b.title, "zh-Hans-CN"));
     } else if (sort === "author") {
       sorted.sort((a, b) =>

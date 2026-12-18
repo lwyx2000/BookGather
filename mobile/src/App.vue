@@ -10,7 +10,7 @@ import BookDetail from './views/BookDetail.vue'
 import SearchPage from './views/SearchPage.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import { showInfo } from './ui/confirm'
-import { allBooks, pendingCounts, saveBook, allPurged, getServerIds } from './db'
+import { allBooks, pendingCounts, saveBook, allPurged, getServerIds, compareRecency } from './db'
 import brandLogo from './assets/logo-shijuan.png'
 import { bootstrap, syncNow } from './sync'
 import { api, getBase } from './api'
@@ -145,7 +145,7 @@ const filteredBooks = computed(() => {
   const sorted = [...list]
   if (sortMode.value === 'title') sorted.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'zh'))
   else if (sortMode.value === 'author') sorted.sort((a, b) => String(a.author || '').localeCompare(String(b.author || ''), 'zh'))
-  else sorted.sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))
+  else sorted.sort(compareRecency)
   return sorted
 })
 

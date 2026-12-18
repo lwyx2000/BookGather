@@ -429,6 +429,17 @@ def attach_progress(books):
     return books
 
 
+def sort_books_by_recent_read(books):
+    """默认书架顺序：最近看过的优先（progress_at 倒序），
+    没看过的排在后面按导入时间（created_at 倒序）。"""
+    books.sort(key=lambda b: b.get("created_at") or "", reverse=True)
+    books.sort(
+        key=lambda b: (bool(b.get("progress_at")), b.get("progress_at") or ""),
+        reverse=True,
+    )
+    return books
+
+
 def compute_stats(books):
     now = datetime.now(timezone.utc)
     cutoff30 = (now - timedelta(days=30)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
@@ -2225,10 +2236,11 @@ class Handler(BaseHTTPRequestHandler):
             if since:
                 where.append("updated_at>?")
                 args.append(since)
-            sql = "SELECT * FROM books WHERE " + " AND ".join(where) + " ORDER BY updated_at DESC"
+            sql = "SELECT * FROM books WHERE " + " AND ".join(where) + " ORDER BY created_at DESC"
             with DB_LOCK:
                 rows = db.execute(sql, args).fetchall()
-            return send_json(self, 200, {"books": attach_progress([row_to_book(r) for r in rows]), "serverTime": now_iso()})
+            books = sort_books_by_recent_read(attach_progress([row_to_book(r) for r in rows]))
+            return send_json(self, 200, {"books": books, "serverTime": now_iso()})
 
         if path == "/api/recycle":
             return send_json(self, 200, {
@@ -2481,12 +2493,20 @@ class Handler(BaseHTTPRequestHandler):
                     existing = db.execute(
                         "SELECT percentage, location, updated_at FROM progress WHERE book_id=?", (bid,)
                     ).fetchone()
+                    old_ts = (existing["updated_at"] or "") if existing else ""
+                    # updated_at 记录「最近一次看过」的时间：哪怕只是重新打开、
+                    # 进度没变，也要往前推（取较大值，避免离线旧队列把时间拨回去）。
+                    if old_ts and str(ts) < old_ts:
+                        ts = old_ts
                     # 进度以「读得最远」为准，不用更新时间判断：短进度不能覆盖长进度。
-                    # 只有上报进度更大，或进度相同但阅读位置有变化时，才更新。
+                    # 只有上报进度更大，或进度相同但阅读位置有变化时，才更新进度/位置；
+                    # 否则只刷新最近阅读时间（updated_at）。
                     if existing:
                         old_pct = float(existing["percentage"] or 0)
                         old_loc = existing["location"]
                         if pct < old_pct or (pct == old_pct and (location or None) == (old_loc or None)):
+                            if ts != old_ts:
+                                db.execute("UPDATE progress SET updated_at=? WHERE book_id=?", (ts, bid))
                             applied.append(bid)  # 未采纳但已处理，让客户端清掉队列
                             continue
                     db.execute(

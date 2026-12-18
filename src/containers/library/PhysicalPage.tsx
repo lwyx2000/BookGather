@@ -15,7 +15,12 @@ import {
 } from "./series";
 import type { SeriesGroup } from "./series";
 import type { ServerBook } from "../../services/libraryApi";
-import { assignSeries, bookCoverUrl, deleteBook } from "../../services/libraryApi";
+import {
+  assignSeries,
+  bookCoverUrl,
+  compareBookRecency,
+  deleteBook,
+} from "../../services/libraryApi";
 
 type SortKey = "recent" | "title" | "author";
 
@@ -36,7 +41,9 @@ export default function PhysicalPage() {
       tag
     );
     const sorted = [...filtered];
-    if (sort === "title") {
+    if (sort === "recent") {
+      sorted.sort(compareBookRecency);
+    } else if (sort === "title") {
       sorted.sort((a, b) => a.title.localeCompare(b.title, "zh-Hans-CN"));
     } else if (sort === "author") {
       sorted.sort((a, b) =>
@@ -196,7 +203,7 @@ export default function PhysicalPage() {
             value={sort}
             onChange={(e) => setSort(e.target.value as SortKey)}
           >
-            <option value="recent">最近更新</option>
+            <option value="recent">最近入库</option>
             <option value="title">按书名</option>
             <option value="author">按作者</option>
           </select>

@@ -116,14 +116,30 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (text ? JSON.parse(text) : {}) as T;
 }
 
+/**
+ * 书架默认顺序：最近看过的优先（progress_at 倒序），
+ * 没看过的排在后面按导入时间（created_at 倒序）；两者都没有时退回 updated_at。
+ */
+export function compareBookRecency(a: ServerBook, b: ServerBook) {
+  const aRead = a.progress_at || "";
+  const bRead = b.progress_at || "";
+  if (aRead || bRead) {
+    if (!aRead) return 1;
+    if (!bRead) return -1;
+    const diff = bRead.localeCompare(aRead);
+    if (diff) return diff;
+  }
+  const aIn = a.created_at || a.updated_at || "";
+  const bIn = b.created_at || b.updated_at || "";
+  return bIn.localeCompare(aIn);
+}
+
 export async function listBooks(type?: "ebook" | "physical" | "all") {
   const data = await request<{ books: ServerBook[] }>(
     `/books?type=${type || "all"}`
   );
   const books = (data.books || []).filter((b) => !b.deleted);
-  return books.sort((a, b) =>
-    (b.updated_at || "").localeCompare(a.updated_at || "")
-  );
+  return books.sort(compareBookRecency);
 }
 
 export function getStats() {

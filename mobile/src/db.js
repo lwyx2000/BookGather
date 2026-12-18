@@ -9,6 +9,21 @@ export function newId() {
   return 'b-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10)
 }
 
+/** 默认书架顺序：最近看过的优先（progress_at 倒序），没看过的按导入时间倒序 */
+export function compareRecency(a, b) {
+  const aRead = String((a && a.progress_at) || '')
+  const bRead = String((b && b.progress_at) || '')
+  if (aRead || bRead) {
+    if (!aRead) return 1
+    if (!bRead) return -1
+    const diff = bRead.localeCompare(aRead)
+    if (diff) return diff
+  }
+  const aIn = String((a && (a.created_at || a.updated_at)) || '')
+  const bIn = String((b && (b.created_at || b.updated_at)) || '')
+  return bIn.localeCompare(aIn)
+}
+
 export async function allBooks() {
   const out = []
   // localforage 的 iterate 在回调返回非 undefined 时会中止遍历，
@@ -16,7 +31,7 @@ export async function allBooks() {
   await books.iterate((value) => {
     out.push(value)
   })
-  return out.sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''))
+  return out.sort(compareRecency)
 }
 
 export async function getBook(id) {

@@ -111,15 +111,20 @@ export async function syncNow() {
     for (const item of progressRes.progress || []) {
       const mine = await getBook(item.book_id)
       if (!mine || mine.deleted) continue
-      // 只认更长的进度：服务端进度不如本机（或相当）时不覆盖，避免把本机进度拉回去。
+      // 进度以「读得最远」为准：服务端进度不如本机时不覆盖百分比/位置；
+      // 但 progress_at 代表最近一次看过的时间，只要服务端更新就同步过来（影响书架排序）。
       const remotePct = Math.round(Number(item.percentage || 0) * 100) / 100
-      if (remotePct <= Number(mine.progress || 0)) continue
+      const localPct = Number(mine.progress || 0)
+      const pctAdvanced = remotePct > localPct
+      const remoteAt = String(item.updated_at || '')
+      const readAtNewer = remoteAt > String(mine.progress_at || '')
+      if (!pctAdvanced && !readAtNewer) continue
       await saveBook(
         {
           ...mine,
-          progress: remotePct,
-          progress_at: item.updated_at,
-          progress_location: item.location || null
+          progress: pctAdvanced ? remotePct : localPct,
+          progress_at: readAtNewer ? remoteAt : (mine.progress_at || remoteAt),
+          progress_location: pctAdvanced ? (item.location || null) : (mine.progress_location || null)
         },
         false
       )
