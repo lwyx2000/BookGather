@@ -82,6 +82,8 @@ function verifyApkSignature(file) {
     out = execFileSync(signer, ["verify", "--print-certs", file], {
       encoding: "utf8",
       shell: isWin,
+      // apksigner.bat 靠 JAVA_HOME 找 java；这里显式传，避免当前 shell 没设置时误报校验失败
+      env: { ...process.env, JAVA_HOME: javaHome || process.env.JAVA_HOME || "" },
     });
   } catch (e) {
     throw new Error(
