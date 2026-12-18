@@ -1,10 +1,10 @@
 {
   "name": "shijuan-mobile",
-  "version": "1.5.44",
-  "androidVersionCode": 50,
+  "version": "1.5.45",
+  "androidVersionCode": 51,
   "androidCurrentNotes": [
-    "EPUB 阅读器补齐护眼/夜间：正文淡绿底/深底浅字，插图与 PDF 一样做像素级映射",
-    "护眼、夜间三档覆盖正文文字与插图，效果与 PDF/漫画一致"
+    "EPUB 阅读器护眼/夜间补齐：正文淡绿护眼底/深底浅字，书内插图像素级映射（白底→淡绿、夜间反相），与 PDF、漫画效果一致",
+    "护眼、夜间三档同时作用于 EPUB 正文文字与插图"
   ],
   "androidReleaseNotes": [
     "图书详情页新增「整段粘贴书目信息」：把作者/译者/出版社/出品方/出版时间/ISBN/页数/装帧/定价连成一段粘进去，点确认自动拆进各栏",
