@@ -264,7 +264,10 @@ async function open() {
     loading.value = false
   } catch (e) {
     loading.value = false
-    error.value = e && e.message ? e.message : '打开失败'
+    // 不把异常的技术信息（英文报错、堆栈）直接显示出来，看起来像"日志"。
+    // 只给一句 human-friendly 的话，细节留在控制台。
+    if (import.meta.env.DEV && e) console.warn('[reader] open failed', e)
+    error.value = '这本书暂时打不开'
     if (format.value === 'unsupported') {
       errorDetail.value = 'MOBI / AZW3 / AZW / CBR 需要专用阅读器。可以点下方「下载到本机」，再用系统里的阅读 App 打开。'
     } else {

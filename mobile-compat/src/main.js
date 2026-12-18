@@ -1,11 +1,28 @@
-// 老 WebView（如 Chrome 83）会抛出 ResizeObserver loop limit exceeded，
-// 这是浏览器布局计算的良性提示、不影响渲染，吞掉避免干扰。
+// 兼容版跑在老 WebView 上，会抛出一些无害的运行时提示（浏览器实现差异、
+// 第三方库内部事件），它们不影响看书，绝不能像日志一样显示给用户。
+// 在捕获阶段拦掉，避免任何全局错误处理器把它们渲染成红字浮层。
+function isBenignMessage(msg) {
+  if (typeof msg !== 'string') return false
+  return (
+    msg.indexOf('ResizeObserver loop limit') !== -1 ||
+    msg.indexOf('ResizeObserver loop completed') !== -1 ||
+    msg.indexOf('Script error') !== -1
+  )
+}
 window.addEventListener('error', function (e) {
-  if (e && typeof e.message === 'string' && e.message.indexOf('ResizeObserver loop limit') !== -1) {
-    e.stopImmediatePropagation && e.stopImmediatePropagation();
-    e.preventDefault && e.preventDefault();
+  if (isBenignMessage(e && e.message)) {
+    e.stopImmediatePropagation && e.stopImmediatePropagation()
+    e.preventDefault && e.preventDefault()
   }
-});
+}, true)
+window.addEventListener('unhandledrejection', function (e) {
+  var r = e && e.reason
+  var msg = (r && r.message) || (typeof r === 'string' ? r : '')
+  if (isBenignMessage(msg)) {
+    e.stopImmediatePropagation && e.stopImmediatePropagation()
+    e.preventDefault && e.preventDefault()
+  }
+}, true)
 
 import { watch } from 'vue'
 import { createApp } from 'vue'

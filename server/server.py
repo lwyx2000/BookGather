@@ -382,6 +382,9 @@ def filter_books_for_user(user, books):
     allowed_ids, allowed_series = assignment_sets(user["id"])
     out = []
     for b in books:
+        # 实体书只在管理员端管理；普通用户没有可读文件，不下发也不显示
+        if b.get("type") == "physical":
+            continue
         if b.get("id") in allowed_ids:
             out.append(b)
             continue
@@ -394,6 +397,9 @@ def filter_books_for_user(user, books):
 def user_can_access_book(user, book):
     if is_admin_user(user):
         return True
+    # 普通用户不提供实体书访问（实体书只作为管理员的藏书记账）
+    if book.get("type") == "physical":
+        return False
     allowed_ids, allowed_series = assignment_sets(user["id"])
     if book.get("id") in allowed_ids:
         return True

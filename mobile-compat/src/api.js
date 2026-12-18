@@ -139,6 +139,8 @@ export const api = {
       },
       10000
     ),
+  /** 当前账号自己的阅读记录（时长、趋势、逐本进度） */
+  meReading: () => request('/api/me/reading', {}, 8000),
   info: () => request('/api', {}, 5000),
   health: () => request('/api/health', {}, 5000),
   stats: () => request('/api/stats', {}, 10000),

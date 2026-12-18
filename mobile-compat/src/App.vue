@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onBeforeUnmount, nextTick, defineAsyncCompone
 import Ebooks from './views/Ebooks.vue'
 import PhysicalBooks from './views/PhysicalBooks.vue'
 import Summary from './views/Summary.vue'
+import MyReading from './views/MyReading.vue'
 import Me from './views/Me.vue'
 import ImportSheet from './components/ImportSheet.vue'
 import FilterRow from './components/FilterRow.vue'
@@ -65,7 +66,7 @@ let navObserver = null
 const pullHeight = ref(0)
 const pullReady = computed(() => pullHeight.value >= 58)
 
-const tabs = [
+const allTabs = [
   {
     key: 'ebook',
     label: '电子书',
@@ -95,7 +96,15 @@ const tabs = [
   }
 ]
 
-const activeBooks = computed(() => books.value.filter((b) => !b.deleted))
+// 普通用户不显示实体书：实体书只有管理员在电脑端管理，App 里对普通用户完全隐藏
+const tabs = computed(() =>
+  isAdminUser.value ? allTabs : allTabs.filter((t) => t.key !== 'physical')
+)
+const activeBooks = computed(() =>
+  books.value.filter(
+    (b) => !b.deleted && (isAdminUser.value || b.type !== 'physical')
+  )
+)
 // 服务器「彻底删除」的书 id（墓碑）——软删标记 deleted 在 purge 后就不在了。
 const purgedIds = ref([])
 // 服务器当前有效书单 id 快照（null = 还没成功同步过，此时不判定，避免离线误伤）
@@ -115,7 +124,7 @@ const deletedEbooks = computed(() => {
 const ebookCount = computed(() => activeBooks.value.filter((b) => b.type === 'ebook').length)
 const physicalCount = computed(() => activeBooks.value.filter((b) => b.type === 'physical').length)
 const totalCount = computed(() => activeBooks.value.length)
-const currentTab = computed(() => tabs.find((t) => t.key === active.value) || tabs[0])
+const currentTab = computed(() => tabs.value.find((t) => t.key === active.value) || tabs.value[0])
 const isListTab = computed(() => active.value === 'ebook' || active.value === 'physical')
 const apiHost = computed(() => {
   try {
@@ -168,7 +177,7 @@ const tabCount = computed(() => {
 })
 
 const sectionEyebrow = computed(() => {
-  if (active.value === 'summary') return '阅读数据'
+  if (active.value === 'summary') return isAdminUser.value ? '藏书数据' : '我的阅读'
   if (query.value.trim()) return '搜索结果'
   if (filterNeed.value) return '书库体检'
   if (filterStatus.value || filterTag.value) return '筛选结果'
@@ -638,7 +647,7 @@ onBeforeUnmount(() => {
         <span class="strip-divider"></span>
         <span class="strip-item">共 <b>{{ totalCount }}</b> 本</span>
         <span class="strip-item">电子 <b>{{ ebookCount }}</b></span>
-        <span class="strip-item">实体 <b>{{ physicalCount }}</b></span>
+        <span v-if="isAdminUser" class="strip-item">实体 <b>{{ physicalCount }}</b></span>
         <button v-if="pendingLeft" class="strip-link" @click="refresh">{{ pendingLeft }} 待同步</button>
         <button v-else-if="!online" class="strip-link" @click="doSync(true)">重试连接</button>
       </div>
@@ -694,7 +703,7 @@ onBeforeUnmount(() => {
         <div class="section-head">
           <div>
             <span class="eyebrow">{{ sectionEyebrow }}</span>
-            <h2>{{ active === 'summary' ? '藏书汇总' : currentTab.label }}</h2>
+            <h2>{{ active === 'summary' ? (isAdminUser ? '藏书汇总' : '阅读记录') : currentTab.label }}</h2>
           </div>
           <div class="head-tools">
             <select v-if="isListTab && activeBooks.length > 1" v-model="sortMode" class="sort-select" aria-label="排序">
@@ -739,6 +748,11 @@ onBeforeUnmount(() => {
           @open="openBook"
           @import="openImport"
           @changed="doSync(false)"
+        />
+        <MyReading
+          v-else-if="active === 'summary' && !isAdminUser"
+          :books="activeBooks"
+          @open="openBook"
         />
         <Summary
           v-else

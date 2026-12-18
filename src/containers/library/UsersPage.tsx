@@ -33,7 +33,8 @@ export default function UsersPage() {
     try {
       const [uRes, bRes] = await Promise.all([listUsers(), listBooks("all")]);
       setUsers(uRes.users || []);
-      setBooks((bRes || []).filter((b) => !b.deleted));
+      // 分配列表只列电子书：实体书没有可读文件，分配给普通用户也没意义
+      setBooks((bRes || []).filter((b) => !b.deleted && b.type !== "physical"));
       setError("");
     } catch (e) {
       setError((e as any)?.message || "无法读取用户列表");
