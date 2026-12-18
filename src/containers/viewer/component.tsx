@@ -105,6 +105,21 @@ class Viewer extends React.Component<ViewerProps, ViewerState> {
     if (this.scrollTimer) clearTimeout(this.scrollTimer);
     this.scrollTimer = setTimeout(() => this.handleLocation(), 700);
   };
+  componentDidUpdate(prevProps: ViewerProps) {
+    // 同一阅读页里换书（读 A → 返回书库 → 读 B）：之前只在挂载时渲染一次，
+    // 换书后画面还停在上一本，这里检测到书变了就重新渲染
+    const prevKey = prevProps.currentBook && prevProps.currentBook.key;
+    const curKey = this.props.currentBook && this.props.currentBook.key;
+    if (!curKey || curKey === prevKey) return;
+    if (lock) {
+      // 上一本刚渲染完处于短锁里，稍后再渲染新书
+      setTimeout(() => {
+        if (this.props.currentBook.key === curKey) this.handleRenderBook();
+      }, 350);
+      return;
+    }
+    this.handleRenderBook();
+  }
   componentWillUnmount() {
     if (this.scrollTimer) clearTimeout(this.scrollTimer);
     const area = document.getElementById("page-area");
@@ -149,9 +164,13 @@ class Viewer extends React.Component<ViewerProps, ViewerState> {
     if (lock) return;
     let { key, path, format, name } = this.props.currentBook;
     this.props.handleHtmlBook(null);
-    let doc = getIframeDoc();
-    if (doc && this.state.rendition) {
-      this.state.rendition.removeContent();
+    try {
+      let doc = getIframeDoc();
+      if (doc && this.state.rendition) {
+        this.state.rendition.removeContent();
+      }
+    } catch (e) {
+      // 清理上一本内容失败不影响新书渲染
     }
     let isCacheExsit = await BookUtil.isBookExist("cache-" + key, "zip", path);
     BookUtil.fetchBook(
@@ -160,6 +179,8 @@ class Viewer extends React.Component<ViewerProps, ViewerState> {
       true,
       path
     ).then(async (result: any) => {
+      // 取书期间已经切到别的书了：丢弃这份过期结果，别把旧书盖上来
+      if (this.props.currentBook.key !== key) return;
       if (!result) {
         if (this.props.defaultSyncOption) {
           let result = await BookUtil.downloadBook(key, format.toLowerCase());

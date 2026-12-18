@@ -102,6 +102,14 @@ class BookUtil {
           resolve(false);
         }
       } else {
+        // cache-* 是本机缓存的 zip，服务器上本来就没有，直接查本地，免得每次都发一个注定 404 的 HEAD
+        if (key.startsWith("cache-")) {
+          localforage
+            .getItem(key)
+            .then((result) => resolve(!!result))
+            .catch(() => resolve(false));
+          return;
+        }
         // 检查服务器上是否存在书籍文件
         this.checkBookExistOnServer(key, format).then((result) => {
           resolve(result);
@@ -622,7 +630,12 @@ class BookUtil {
       );
       return response.status === 200;
     } catch (error) {
-      console.error('Error checking book existence on server:', error);
+      // 404 就是「服务器上没有这个文件」，属于正常结果（比如本地缓存 zip 不会在服务器上），
+      // 不再刷控制台报错；只有其它异常才记录
+      const status = (error as AxiosError)?.response?.status;
+      if (status !== 404) {
+        console.error('Error checking book existence on server:', error);
+      }
       // 如果服务器检查失败，尝试检查本地存储
       try {
         const result = await localforage.getItem(key);

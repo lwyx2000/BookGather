@@ -8,6 +8,7 @@ export interface ReaderProps {
   isNavLocked: boolean;
   isSearch: boolean;
   isAuthed: boolean;
+  location?: any;
   readerMode: string;
   handleFetchNotes: () => void;
   handleReaderMode: (readerMode: string) => void;

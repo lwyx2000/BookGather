@@ -158,15 +158,31 @@ class Reader extends React.Component<ReaderProps, ReaderState> {
       setTimeout(() => (lock = false), throttleTime);
     });
   };
-  UNSAFE_componentWillMount() {
+  getBookKeyFromUrl = () => {
     let url = document.location.href;
     let firstIndexOfQuestion = url.indexOf("?");
     let lastIndexOfSlash = url.lastIndexOf("/", firstIndexOfQuestion);
     let key = url.substring(lastIndexOfSlash + 1, firstIndexOfQuestion);
+    // 路由里的书名是 URL 编码过的，解码后才能和 tempBook / 书库记录里的 key 对上
+    try {
+      return decodeURIComponent(key);
+    } catch (e) {
+      return key;
+    }
+  };
+  loadBookFromUrl = () => {
+    let key = this.getBookKeyFromUrl();
+    if (!key) return;
     this.props.handleFetchBooks();
     DatabaseService.getRecord(key, "books").then((book: Book | null) => {
-      book = book || JSON.parse(ConfigService.getItem("tempBook") || "{}");
-      if (!book) return;
+      if (!book) {
+        // 只有 tempBook 恰好就是 URL 里这本书时才用它，避免把上一本打开
+        const tempBook = JSON.parse(ConfigService.getItem("tempBook") || "{}");
+        book = tempBook && tempBook.key === key ? tempBook : null;
+      }
+      if (!book || !book.key) return;
+      // 异步返回时书可能已经切走了，丢弃过期结果
+      if (this.getBookKeyFromUrl() !== key) return;
 
       this.props.handleFetchPercentage(book);
       let readerMode =
@@ -176,6 +192,18 @@ class Reader extends React.Component<ReaderProps, ReaderState> {
       this.props.handleReaderMode(readerMode);
       this.props.handleReadingBook(book);
     });
+  };
+  UNSAFE_componentWillMount() {
+    this.loadBookFromUrl();
+  }
+  componentDidUpdate(prevProps: any) {
+    // 同一个阅读页里切到了另一本书（浏览器前进/后退、直接改地址等），重新按 URL 加载
+    if (prevProps.location !== this.props.location) {
+      let key = this.getBookKeyFromUrl();
+      if (key && key !== (this.props.currentBook && this.props.currentBook.key)) {
+        this.loadBookFromUrl();
+      }
+    }
   }
 
   handleEnterReader = (position: string) => {
