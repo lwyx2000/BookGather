@@ -8,6 +8,7 @@ import {
 const mapStateToProps = (state: stateType) => {
   return {
     currentBook: state.book.currentBook,
+    percentage: state.progressPanel.percentage,
     locations: state.progressPanel.locations,
     currentChapter: state.reader.currentChapter,
     readerMode: state.reader.readerMode,

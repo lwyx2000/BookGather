@@ -3,7 +3,6 @@ import "./progressPanel.css";
 import { Trans } from "react-i18next";
 import { ProgressPanelProps, ProgressPanelState } from "./interface";
 import _ from "underscore";
-import { ConfigService } from "../../../assets/lib/kookit-extra-browser.min";
 class ProgressPanel extends React.Component<
   ProgressPanelProps,
   ProgressPanelState
@@ -46,7 +45,16 @@ class ProgressPanel extends React.Component<
   };
   async handlePageNum(rendition) {
     let pageInfo = await rendition.getProgress();
-
+    // scroll 模式下 getProgress() 恒返回 1/1，改用滚动位置计算
+    const area = document.getElementById("page-area");
+    if (area && area.scrollHeight - area.clientHeight > 8) {
+      const viewport = area.clientHeight || 1;
+      this.setState({
+        currentPage: Math.floor(area.scrollTop / viewport) + 1,
+        totalPage: Math.ceil(area.scrollHeight / viewport),
+      });
+      return;
+    }
     this.setState({
       currentPage: pageInfo.currentPage,
       totalPage: pageInfo.totalPage,
@@ -74,11 +82,6 @@ class ProgressPanel extends React.Component<
     if (!this.props.htmlBook) {
       return <div className="progress-panel">Loading</div>;
     }
-    let readerMode =
-      this.props.currentBook.format === "PDF" ||
-      this.props.currentBook.format.startsWith("CB")
-        ? ConfigService.getReaderConfig("pdfReaderMode") || "scroll"
-        : ConfigService.getReaderConfig("readerMode") || "single";
     return (
       <div className="progress-panel">
         <p className="progress-text" style={{ marginTop: 10 }}>
@@ -98,29 +101,13 @@ class ProgressPanel extends React.Component<
             name="jumpPage"
             id="jumpPage"
             value={
-              this.state.targetPage
-                ? this.state.targetPage
-                : this.state.currentPage * (readerMode === "double" ? 2 : 1)
+              Math.round(
+                this.props.percentage > 1 ? 100 : (this.props.percentage || 0) * 100
+              )
             }
-            onFocus={() => {
-              this.setState({ targetPage: " " });
-            }}
-            onChange={(event) => {
-              let fieldVal = event.target.value;
-              this.setState({ targetPage: fieldVal });
-            }}
-            //TODO
-            onBlur={(event) => {
-              if (event.target.value.trim()) {
-                // this.handleJumpChapter(event);
-                this.setState({ targetPage: "" });
-              } else {
-                this.setState({ targetPage: "" });
-              }
-            }}
             disabled
           />
-          <span>/ {this.state.totalPage}</span>
+          <span>%</span>
           &nbsp;&nbsp;&nbsp;
           <Trans>Chapters</Trans>
           <input

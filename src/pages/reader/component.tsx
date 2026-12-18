@@ -17,6 +17,7 @@ import {
   getReaderTheme,
   setReaderTheme,
 } from "../../utils/reader/readerTheme";
+import { flipScrollPage } from "../../utils/common";
 
 let lock = false; //prevent from clicking too fasts
 let throttleTime =
@@ -148,6 +149,29 @@ class Reader extends React.Component<ReaderProps, ReaderState> {
     if (lock) return;
     lock = true;
     event.preventDefault();
+
+    // 连续滚动模式下，左右键按「整页」跳转，而不是 rendition.prev/next 的平滑滚动一屏。
+    // 一屏视作一页，对齐到视口边界瞬时翻页；到头/到尾时交给 rendition 处理换章。
+    const scrollArea = document.getElementById("page-area");
+    if (
+      scrollArea &&
+      scrollArea.scrollHeight - scrollArea.clientHeight > 8 &&
+      (isPrev || isNext)
+    ) {
+      const before = scrollArea.scrollTop;
+      flipScrollPage(isPrev ? -1 : 1);
+      // 已在首尾且没有真正翻动，说明到章末了，交给 rendition 切章
+      if (scrollArea.scrollTop === before) {
+        (isPrev
+          ? this.props.htmlBook.rendition.prev()
+          : this.props.htmlBook.rendition.next()
+        ).catch(() => {});
+      }
+      this.handleLocation();
+      setTimeout(() => (lock = false), throttleTime);
+      return;
+    }
+
     (isPrev
       ? this.props.htmlBook.rendition.prev()
       : this.props.htmlBook.rendition.next()

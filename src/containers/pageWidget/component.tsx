@@ -52,7 +52,25 @@ class Background extends React.Component<BackgroundProps, BackgroundState> {
     });
   }
 
+  // EPUB 现在强制走连续滚动；其余格式尊重用户设置
+  isScrollMode = () => {
+    const format = String(
+      (this.props.currentBook && this.props.currentBook.format) || ""
+    ).toUpperCase();
+    const isPdfOrComic =
+      format === "PDF" || format.startsWith("CB");
+    const mode = isPdfOrComic
+      ? ConfigService.getReaderConfig("pdfReaderMode")
+      : ConfigService.getReaderConfig("readerMode");
+    return format === "EPUB" || mode === "scroll";
+  };
+
   render() {
+    // scroll 模式下页码用实时百分比，避免 getProgress() 恒为 1/1
+    const percentText =
+      Math.round(
+        this.props.percentage > 1 ? 100 : (this.props.percentage || 0) * 100
+      ) + "%";
     return (
       <div
         className="background"
@@ -114,7 +132,7 @@ class Background extends React.Component<BackgroundProps, BackgroundState> {
             )}
         </div>
         <div className="footer-container">
-          {!this.state.isHideFooter && this.state.prevPage > 0 && (
+          {!this.state.isHideFooter && this.isScrollMode() ? (
             <p
               className="background-page-left"
               style={
@@ -126,26 +144,43 @@ class Background extends React.Component<BackgroundProps, BackgroundState> {
                   : {}
               }
             >
-              <Trans i18nKey="Book page" count={this.state.prevPage}>
-                Page
-                {{
-                  count: this.state.prevPage,
-                }}
-              </Trans>
+              {percentText}
             </p>
+          ) : (
+            <>
+              {!this.state.isHideFooter && this.state.prevPage > 0 && (
+                <p
+                  className="background-page-left"
+                  style={
+                    this.state.isSingle
+                      ? {
+                          left: `calc(50vw - 270px)`,
+                        }
+                      : {}
+                  }
+                >
+                  <Trans i18nKey="Book page" count={this.state.prevPage}>
+                    Page
+                    {{
+                      count: this.state.prevPage,
+                    }}
+                  </Trans>
+                </p>
+              )}
+              {!this.state.isHideFooter &&
+                this.state.nextPage > 0 &&
+                !this.state.isSingle && (
+                  <p className="background-page-right">
+                    <Trans i18nKey="Book page" count={this.state.nextPage}>
+                      Page
+                      {{
+                        count: this.state.nextPage,
+                      }}
+                    </Trans>
+                  </p>
+                )}
+            </>
           )}
-          {!this.state.isHideFooter &&
-            this.state.nextPage > 0 &&
-            !this.state.isSingle && (
-              <p className="background-page-right">
-                <Trans i18nKey="Book page" count={this.state.nextPage}>
-                  Page
-                  {{
-                    count: this.state.nextPage,
-                  }}
-                </Trans>
-              </p>
-            )}
         </div>
         <>
           {this.props.isShowBookmark ? <div className="bookmark"></div> : null}
