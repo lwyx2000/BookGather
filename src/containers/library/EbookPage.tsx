@@ -34,6 +34,7 @@ import {
 } from "../../services/libraryApi";
 import { openServerBook } from "../../utils/file/serverBook";
 import { invalidateProgressCache } from "../../utils/reader/readerProgress";
+import { isAdminUser } from "../../services/auth";
 
 type SortKey = "recent" | "title" | "author" | "size";
 
@@ -46,6 +47,7 @@ const SORTS: { key: SortKey; label: string }[] = [
 
 export default function EbookPage() {
   const { books, loading, error, reload } = useServerBooks("ebook");
+  const isAdmin = isAdminUser();
   const location = useLocation();
   const history = useHistory();
   const [query, setQuery] = useState("");
@@ -239,37 +241,41 @@ export default function EbookPage() {
       }
       actions={
         <>
-          <button
-            className="sj-btn primary"
-            onClick={() => setImportOpen(true)}
-          >
-            批量导入
-          </button>
-          <button
-            className="sj-btn"
-            onClick={handleEnrichAll}
-            disabled={!!enriching}
-            title="批量补书名、作者、出版社与封面：EPUB 从文件里取，PDF/mobi 等按书名联网查，已有信息不动"
-          >
-            {enriching || "批量补封面"}
-          </button>
-          <button
-            className="sj-btn"
-            onClick={handleDetect}
-            title="按书名和作者找同一套的书，给出建议，勾选确认后才归组"
-          >
-            自动识别套装
-          </button>
-          <button
-            className={selecting ? "sj-btn primary" : "sj-btn"}
-            onClick={() => {
-              setSelecting((v) => !v);
-              setPicked([]);
-            }}
-            title="多选几本书，一起归到同一个系列文件夹"
-          >
-            {selecting ? "退出整理" : "归入系列"}
-          </button>
+          {isAdmin ? (
+            <>
+              <button
+                className="sj-btn primary"
+                onClick={() => setImportOpen(true)}
+              >
+                批量导入
+              </button>
+              <button
+                className="sj-btn"
+                onClick={handleEnrichAll}
+                disabled={!!enriching}
+                title="批量补书名、作者、出版社与封面：EPUB 从文件里取，PDF/mobi 等按书名联网查，已有信息不动"
+              >
+                {enriching || "批量补封面"}
+              </button>
+              <button
+                className="sj-btn"
+                onClick={handleDetect}
+                title="按书名和作者找同一套的书，给出建议，勾选确认后才归组"
+              >
+                自动识别套装
+              </button>
+              <button
+                className={selecting ? "sj-btn primary" : "sj-btn"}
+                onClick={() => {
+                  setSelecting((v) => !v);
+                  setPicked([]);
+                }}
+                title="多选几本书，一起归到同一个系列文件夹"
+              >
+                {selecting ? "退出整理" : "归入系列"}
+              </button>
+            </>
+          ) : null}
           <button className="sj-btn ghost" onClick={() => reload()}>
             刷新
           </button>

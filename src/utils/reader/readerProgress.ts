@@ -4,6 +4,7 @@ import { ConfigService } from "../../assets/lib/kookit-extra-browser.min";
 import type Book from "../../models/Book";
 import { getApiBase } from "../../services/libraryApi";
 import type { ProgressItem } from "../../services/libraryApi";
+import { getAuthToken } from "../../services/auth";
 
 /** 进度位置对象（与 recordLocation 存的结构一致） */
 export interface StoredLocation {
@@ -62,8 +63,10 @@ async function fetchProgress(): Promise<Map<string, ProgressItem>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 1800);
   try {
+    const token = getAuthToken();
     const res = await fetch(`${getApiBase()}/progress`, {
       signal: controller.signal,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = (await res.json()) as { progress?: ProgressItem[] };
@@ -114,11 +117,17 @@ export async function pullProgress(book: Book): Promise<boolean> {
 
 async function send(item: ProgressItem) {
   try {
-    await fetch(`${getApiBase()}/progress`, {
+    const token = getAuthToken();
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(`${getApiBase()}/progress`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({ items: [item] }),
     });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     if (cache) {
       cache.map.set(item.book_id, item);
     }

@@ -1,4 +1,37 @@
 const DEFAULT_BASE = 'http://192.168.3.53:8102'
+const TOKEN_KEY = 'booklib.token'
+const USER_KEY = 'booklib.user'
+
+export function getToken() {
+  try { return localStorage.getItem(TOKEN_KEY) || '' } catch (e) { return '' }
+}
+export function getAuthUser() {
+  try {
+    const raw = localStorage.getItem(USER_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch (e) { return null }
+}
+export function setAuth(token, user) {
+  try {
+    localStorage.setItem(TOKEN_KEY, token || '')
+    localStorage.setItem(USER_KEY, JSON.stringify(user || null))
+  } catch (e) { /* ignore */ }
+}
+export function clearAuth() {
+  try {
+    localStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(USER_KEY)
+  } catch (e) { /* ignore */ }
+}
+function authHeaders() {
+  const token = getToken()
+  return token ? { Authorization: 'Bearer ' + token } : {}
+}
+function withToken(url) {
+  const token = getToken()
+  if (!token) return url
+  return url + (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token)
+}
 
 export function getBase() {
   return localStorage.getItem('booklib.apiBase') || DEFAULT_BASE
@@ -23,8 +56,22 @@ async function request(path, options = {}, timeoutMs = 15000) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const res = await fetch(getBase() + path, { ...options, signal: controller.signal })
-    if (!res.ok) throw new Error('HTTP ' + res.status)
+    const headers = { ...(options.headers || {}), ...authHeaders() }
+    const res = await fetch(getBase() + path, { ...options, headers, signal: controller.signal })
+    if (!res.ok) {
+      let message = ''
+      try {
+        const text = await res.text()
+        if (text) message = JSON.parse(text).error || ''
+      } catch (e) { /* ignore */ }
+      if (res.status === 401 && path !== '/api/auth/login') {
+        clearAuth()
+        try { window.dispatchEvent(new Event('booklib-auth-expired')) } catch (e) { /* ignore */ }
+      }
+      const err = new Error(message || ('HTTP ' + res.status))
+      err.status = res.status
+      throw err
+    }
     const text = await res.text()
     return text ? JSON.parse(text) : {}
   } finally {
@@ -33,6 +80,38 @@ async function request(path, options = {}, timeoutMs = 15000) {
 }
 
 export const api = {
+  login: (username, password) =>
+    request(
+      '/api/auth/login',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      },
+      12000
+    ),
+  me: () => request('/api/auth/me', {}, 8000),
+  logout: () => request('/api/auth/logout', { method: 'POST' }, 8000).catch(() => ({ ok: true })),
+  changePassword: (old_password, new_password) =>
+    request(
+      '/api/auth/password',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ old_password, new_password })
+      },
+      12000
+    ),
+  reading: (book_id, seconds) =>
+    request(
+      '/api/reading',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ book_id, seconds })
+      },
+      10000
+    ),
   info: () => request('/api', {}, 5000),
   health: () => request('/api/health', {}, 5000),
   stats: () => request('/api/stats', {}, 10000),
@@ -63,7 +142,8 @@ export const api = {
   upload: async (filename, blob) => {
     const res = await fetch(getBase() + '/api/upload/' + encodeURIComponent(filename), {
       method: 'POST',
-      body: blob
+      body: blob,
+      headers: authHeaders()
     })
     if (!res.ok) throw new Error('上传失败 HTTP ' + res.status)
     return res.json()
@@ -73,6 +153,8 @@ export const api = {
     new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest()
       xhr.open('POST', getBase() + '/api/upload/' + encodeURIComponent(filename))
+      const tok = getToken()
+      if (tok) xhr.setRequestHeader('Authorization', 'Bearer ' + tok)
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total)
       }
@@ -164,8 +246,8 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ids, series })
     }, 15000),
-  fileUrl: (filename) => getBase() + '/api/files/' + encodeURIComponent(filename),
-  downloadUrl: (filename) => getBase() + '/api/files/' + encodeURIComponent(filename) + '?download=1',
+  fileUrl: (filename) => withToken(getBase() + '/api/files/' + encodeURIComponent(filename)),
+  downloadUrl: (filename) => withToken(getBase() + '/api/files/' + encodeURIComponent(filename) + '?download=1'),
   apkUrl: (filename) => getBase() + '/download/' + encodeURIComponent(filename || 'book-library-debug.apk'),
   coverUrl: (path) => (path && path.startsWith('/api/') ? getBase() + path : path || ''),
   /** PC 端保存的 AI 配置（只返回脱敏 key） */

@@ -112,14 +112,15 @@ pipeline {
                         cd /home/sos/apps/bookgather-src
                         mkdir -p /mnt/mydatac/ebook
                         mkdir -p /mnt/mydatac/book-library-apk
-                        docker compose build
-                        docker compose up -d --force-recreate --remove-orphans
-
-                        # 8102 Python 书库 API（回收站 restore/purge 等接口在这里），独立 compose 项目
+                        # 先起 8102 Python 书库 API（账号 / 权限 / 统计也在这里），
+                        # 它所在的 deploy_default 网络随后会被 bookgather-server 加入
                         cd deploy
                         docker compose build book-library-api
                         docker compose up -d --force-recreate book-library-api
                         cd ..
+
+                        docker compose build
+                        docker compose up -d --force-recreate --remove-orphans
 
                         echo "--- running containers ---"
                         docker compose ps

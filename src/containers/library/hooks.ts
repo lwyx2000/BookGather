@@ -76,12 +76,13 @@ export function useDeletedBooks() {
   return { books, loading, error, reload };
 }
 
-export function useStats() {
+export function useStats(enabled = true) {
   const [stats, setStats] = useState<LibraryStats | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState("");
 
   const reload = useCallback(async (silent = false) => {
+    if (!enabled) return;
     if (!silent) setLoading(true);
     try {
       const data = await getStats();
@@ -92,13 +93,14 @@ export function useStats() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
+    if (!enabled) return;
     reload(false);
     const timer = setInterval(() => reload(true), 30000);
     return () => clearInterval(timer);
-  }, [reload]);
+  }, [enabled, reload]);
 
   return { stats, loading, error, reload };
 }

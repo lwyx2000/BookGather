@@ -38,6 +38,9 @@ services:
       UPLOADS_DIR: /data
       MAX_FILE_SIZE: "500"
       AI_CONFIG_DIR: /config/ai
+      # 文件鉴权 / 账号接口走 Python 书库服务（同为 53 上的容器）
+      PYTHON_API_HOST: book-library-api
+      PYTHON_API_PORT: "8102"
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3001/api/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
       interval: 5s
@@ -46,6 +49,7 @@ services:
       start_period: 5s
     networks:
       - bookgather-net
+      - deploy_default
     restart: unless-stopped
 
 # 53 上 Docker 预定义地址池已耗尽，显式指定固定子网绕过自动分配
@@ -55,3 +59,6 @@ networks:
     ipam:
       config:
         - subnet: 10.88.0.0/24
+  # deploy/docker-compose.yml 里 book-library-api 所在的默认网络（项目名 deploy）
+  deploy_default:
+    external: true

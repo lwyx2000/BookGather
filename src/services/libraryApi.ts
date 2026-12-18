@@ -1,5 +1,11 @@
 // 书库服务（8102）客户端 —— PC 端与 App 共用同一份书库数据。
 // 数据源：http://<host>:8102/api，允许跨域，因此无需 nginx 代理。
+// 除公开接口外都需要登录令牌（Authorization: Bearer）。
+import {
+  clearAuth,
+  getAuthToken,
+  AuthUser,
+} from "./auth";
 
 const CONFIG_KEY = "sj_library_api";
 
@@ -101,8 +107,28 @@ export function resetApiBase() {
   }
 }
 
+function authHeaders(): Record<string, string> {
+  const token = getAuthToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+function handleUnauthorized() {
+  clearAuth();
+  try {
+    localStorage.removeItem("sj_auth_user");
+  } catch (e) {
+    // ignore
+  }
+  if (typeof window !== "undefined") {
+    const hash = window.location.hash || "";
+    if (!hash.startsWith("#/login")) {
+      window.location.hash = "#/login";
+    }
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...authHeaders() };
   const body: any = init ? init.body : undefined;
   if (body && typeof body === "string") {
     headers["Content-Type"] = "application/json";
@@ -110,7 +136,22 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   Object.assign(headers, (init && (init.headers as any)) || {});
   const res = await fetch(getApiBase() + path, { ...init, headers });
   if (!res.ok) {
-    throw new Error(`请求失败 ${res.status}`);
+    let message = "";
+    try {
+      const text = await res.text();
+      if (text) {
+        const data = JSON.parse(text);
+        message = data?.error || "";
+      }
+    } catch (e) {
+      // ignore
+    }
+    if (res.status === 401 && !path.startsWith("/auth/login")) {
+      handleUnauthorized();
+    }
+    const err: any = new Error(message || `请求失败 ${res.status}`);
+    err.status = res.status;
+    throw err;
   }
   const text = await res.text();
   return (text ? JSON.parse(text) : {}) as T;
@@ -298,9 +339,12 @@ export async function uploadEbook(file: File): Promise<ServerBook> {
   const filename = `${stamp}-${safe}`;
   const res = await fetch(
     `${getApiBase()}/upload/${encodeURIComponent(filename)}`,
-    { method: "POST", body: file }
+    { method: "POST", body: file, headers: authHeaders() }
   );
-  if (!res.ok) throw new Error(`上传失败 ${res.status}`);
+  if (!res.ok) {
+    if (res.status === 401) handleUnauthorized();
+    throw new Error(`上传失败 ${res.status}`);
+  }
   const title = file.name.replace(/\.[^.]+$/, "");
   const book: Partial<ServerBook> = {
     id: `file-${stamp}`,
@@ -329,7 +373,9 @@ export function absoluteUrl(pathOrUrl?: string | null) {
 
 export function bookFileUrl(book: ServerBook) {
   if (!book.filename) return "";
-  return `${getApiBase()}/files/${encodeURIComponent(book.filename)}`;
+  const token = getAuthToken();
+  const base = `${getApiBase()}/files/${encodeURIComponent(book.filename)}`;
+  return token ? `${base}?token=${encodeURIComponent(token)}` : base;
 }
 
 export function bookCoverUrl(book: ServerBook) {
@@ -351,4 +397,141 @@ export function formatSize(bytes?: number | null) {
     i += 1;
   }
   return `${value >= 100 ? Math.round(value) : value.toFixed(1)} ${units[i]}`;
+}
+
+
+// ===================== 账号 / 权限 / 阅读统计 =====================
+
+export interface UserAssignments {
+  book_ids: string[];
+  series: string[];
+}
+
+export interface UserItem extends AuthUser {
+  disabled?: boolean;
+  created_at?: string;
+  updated_at?: string;
+  assignments?: UserAssignments;
+}
+
+export interface ReadingBookItem {
+  book_id: string;
+  title: string;
+  author?: string;
+  series?: string;
+  progress: number;
+  progress_at?: string | null;
+  seconds: number;
+  last_read_at?: string | null;
+}
+
+export interface ReadingSummary {
+  user: AuthUser;
+  assigned_count: number;
+  reading_books: number;
+  finished: number;
+  total_seconds: number;
+  today_seconds: number;
+  week_seconds: number;
+  month_seconds: number;
+  last_read_at?: string | null;
+}
+
+export interface UserReadingDetail extends ReadingSummary {
+  trend: { day: string; seconds: number }[];
+  books: ReadingBookItem[];
+}
+
+/** 登录：成功后由调用方保存 token 与 user */
+export function login(username: string, password: string) {
+  return request<{ token: string; user: AuthUser }>("/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ username, password }),
+  });
+}
+
+export function logout() {
+  return request<{ ok: boolean }>("/auth/logout", { method: "POST" }).catch(
+    () => ({ ok: true })
+  );
+}
+
+export function fetchMe() {
+  return request<{ user: AuthUser }>("/auth/me");
+}
+
+export function changePassword(old_password: string, new_password: string) {
+  return request<{ ok: boolean }>("/auth/password", {
+    method: "POST",
+    body: JSON.stringify({ old_password, new_password }),
+  });
+}
+
+export function listUsers() {
+  return request<{ users: UserItem[] }>("/users");
+}
+
+export function createUser(payload: {
+  username: string;
+  password: string;
+  display_name?: string;
+  role?: string;
+}) {
+  return request<{ user: UserItem }>("/users", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateUser(
+  id: string,
+  payload: {
+    display_name?: string;
+    role?: string;
+    disabled?: boolean;
+    password?: string;
+  }
+) {
+  return request<{ user: UserItem }>(`/users/${encodeURIComponent(id)}`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteUser(id: string) {
+  return request<{ deleted: string }>(`/users/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+export function setUserAssignments(id: string, payload: UserAssignments) {
+  return request<{ ok: boolean; assignments: UserAssignments }>(
+    `/users/${encodeURIComponent(id)}/assignments`,
+    { method: "POST", body: JSON.stringify(payload) }
+  );
+}
+
+/** 当前登录用户自己的阅读记录（含逐本明细） */
+export function getMyReading() {
+  return request<UserReadingDetail>("/me/reading");
+}
+
+/** 管理员：全员阅读概况 */
+export function getUsersReading() {
+  return request<{ users: ReadingSummary[] }>("/users/reading");
+}
+
+/** 管理员：某个用户的阅读记录明细 */
+export function getUserReading(id: string) {
+  return request<UserReadingDetail>(
+    `/users/${encodeURIComponent(id)}/reading`
+  );
+}
+
+/** 上报阅读时长（秒），服务端按自然日累计 */
+export function saveReadingTime(book_id: string, seconds: number) {
+  return request<{ ok: boolean; saved: number }>("/reading", {
+    method: "POST",
+    body: JSON.stringify({ book_id, seconds }),
+  });
 }

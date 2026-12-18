@@ -1,6 +1,7 @@
 import React from "react";
 import "./sidebar.css";
-import { sideMenu } from "../../constants/sideMenu";
+import { visibleSideMenu } from "../../constants/sideMenu";
+import { isAdminUser } from "../../services/auth";
 import { SidebarProps, SidebarState } from "./interface";
 import { withRouter } from "react-router-dom";
 import { ConfigService } from "../../assets/lib/kookit-extra-browser.min";
@@ -19,6 +20,9 @@ const ROUTE_MAP: Record<string, string> = {
   summary: "summary",
   kindle: "kindle",
   guide: "guide",
+  conversions: "conversions",
+  users: "users",
+  "user-reading": "user-reading",
   me: "me",
 };
 
@@ -69,7 +73,7 @@ class Sidebar extends React.Component<SidebarProps, SidebarState> {
   };
   render() {
     const renderSideMenu = () =>
-      sideMenu.map((item) => {
+      visibleSideMenu(isAdminUser()).map((item) => {
         const active = this.props.mode === item.mode;
         return (
           <li

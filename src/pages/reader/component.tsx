@@ -18,6 +18,8 @@ import {
   setReaderTheme,
 } from "../../utils/reader/readerTheme";
 import { flipScrollPage } from "../../utils/common";
+import { saveReadingTime } from "../../services/libraryApi";
+import { getAuthToken } from "../../services/auth";
 
 let lock = false; //prevent from clicking too fasts
 let throttleTime =
@@ -28,6 +30,8 @@ class Reader extends React.Component<ReaderProps, ReaderState> {
   tickTimer!: NodeJS.Timeout;
   readingTime = 0;
   lastSavedReadingTime = 0;
+  /** 尚未上报到书库服务的本次阅读秒数（用于用户阅读统计） */
+  reportSeconds = 0;
   constructor(props: ReaderProps) {
     super(props);
     this.state = {
@@ -68,6 +72,9 @@ class Reader extends React.Component<ReaderProps, ReaderState> {
             ) || 0;
         }
         this.readingTime += 1;
+        if (document.visibilityState !== "hidden") {
+          this.reportSeconds += 1;
+        }
         this.setState({ time: this.readingTime });
         // Persist every 30s instead of every second to avoid localStorage churn.
         if (this.readingTime - this.lastSavedReadingTime >= 30) {
@@ -85,6 +92,17 @@ class Reader extends React.Component<ReaderProps, ReaderState> {
       "readingTime"
     );
     this.lastSavedReadingTime = this.readingTime;
+    this.reportReadingSeconds();
+  };
+  reportReadingSeconds = () => {
+    const seconds = this.reportSeconds;
+    if (!seconds) return;
+    const serverId = (this.props.currentBook as any)?.serverId;
+    if (!serverId || !getAuthToken()) return;
+    this.reportSeconds = 0;
+    saveReadingTime(serverId, seconds).catch(() => {
+      // 离线或未登录时跳过，不打断阅读
+    });
   };
   componentWillUnmount() {
     clearInterval(this.tickTimer);
@@ -382,9 +400,10 @@ class Reader extends React.Component<ReaderProps, ReaderState> {
             >
               <span className="icon-dropdown next-chapter-single"></span>
             </div>
-            {this.props.isAuthed && (
+            {getAuthToken() && (
               <div
                 className="next-chapter-single-container"
+                title="AI 阅读助手：总结当前章节（先在「我的 → AI 配置」启用）"
                 onClick={async () => {
                   this.props.handleMenuMode("assistant");
                   this.props.handleOriginalText(

@@ -6,12 +6,14 @@ Standard library only. Data and ebook files live in DATA_DIR (host bind mount).
 import difflib
 import hashlib
 import html
+import hmac
 import json
 import mimetypes
 import os
 import posixpath
 import queue
 import re
+import secrets
 import socket
 import sqlite3
 import threading
@@ -177,6 +179,353 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Sa
 
 def now_iso():
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+# ---- 账号、角色、分配与每用户阅读数据 ---------------------------------------
+
+DEFAULT_ADMIN_USERNAME = "sos"
+DEFAULT_ADMIN_PASSWORD = "qwe123"
+SESSION_DAYS = 30
+CN_TZ = timezone(timedelta(hours=8))
+
+
+def cn_today():
+    return datetime.now(CN_TZ).strftime("%Y-%m-%d")
+
+
+def hash_password(password):
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac(
+        "sha256", str(password).encode("utf-8"), salt.encode("ascii"), 120000
+    )
+    return "pbkdf2_sha256$120000$%s$%s" % (salt, dk.hex())
+
+
+def verify_password(password, stored):
+    try:
+        scheme, iters, salt, expected = str(stored or "").split("$")
+        if scheme != "pbkdf2_sha256":
+            return False
+        dk = hashlib.pbkdf2_hmac(
+            "sha256", str(password).encode("utf-8"), salt.encode("ascii"), int(iters)
+        ).hex()
+        return hmac.compare_digest(dk, expected)
+    except Exception:
+        return False
+
+
+def public_user(row):
+    if not row:
+        return None
+    d = dict(row)
+    return {
+        "id": d.get("id"),
+        "username": d.get("username"),
+        "display_name": d.get("display_name") or d.get("username"),
+        "role": d.get("role") or "user",
+        "disabled": bool(d.get("disabled")),
+        "created_at": d.get("created_at"),
+        "updated_at": d.get("updated_at"),
+    }
+
+
+def ensure_auth_tables():
+    db.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS users (
+            id TEXT PRIMARY KEY,
+            username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            display_name TEXT,
+            password_hash TEXT NOT NULL,
+            role TEXT NOT NULL DEFAULT 'user',
+            disabled INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS sessions (
+            token TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+        CREATE TABLE IF NOT EXISTS assignments (
+            user_id TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            value TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (user_id, kind, value)
+        );
+        CREATE TABLE IF NOT EXISTS user_progress (
+            user_id TEXT NOT NULL,
+            book_id TEXT NOT NULL,
+            percentage REAL NOT NULL DEFAULT 0,
+            location TEXT,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (user_id, book_id)
+        );
+        CREATE TABLE IF NOT EXISTS reading_stats (
+            user_id TEXT NOT NULL,
+            book_id TEXT NOT NULL,
+            day TEXT NOT NULL,
+            seconds INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (user_id, book_id, day)
+        );
+        CREATE INDEX IF NOT EXISTS idx_reading_stats_user ON reading_stats(user_id, day);
+        """
+    )
+    db.commit()
+    with DB_LOCK:
+        n = db.execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"]
+        if not n:
+            ts = now_iso()
+            db.execute(
+                "INSERT INTO users(id,username,display_name,password_hash,role,disabled,created_at,updated_at) "
+                "VALUES(?,?,?,?,?,0,?,?)",
+                (
+                    "u-" + uuid.uuid4().hex[:12],
+                    DEFAULT_ADMIN_USERNAME,
+                    "管理员",
+                    hash_password(DEFAULT_ADMIN_PASSWORD),
+                    "admin",
+                    ts,
+                    ts,
+                ),
+            )
+            db.commit()
+        admin = db.execute(
+            "SELECT id FROM users WHERE username=? LIMIT 1", (DEFAULT_ADMIN_USERNAME,)
+        ).fetchone()
+        if not admin:
+            admin = db.execute(
+                "SELECT id FROM users WHERE role='admin' ORDER BY created_at LIMIT 1"
+            ).fetchone()
+        # 旧的单人进度归到默认管理员名下，升级后管理员的阅读历史不丢
+        if admin:
+            up = db.execute("SELECT COUNT(*) AS n FROM user_progress").fetchone()["n"]
+            old = db.execute("SELECT COUNT(*) AS n FROM progress").fetchone()["n"]
+            if not up and old:
+                db.execute(
+                    "INSERT OR IGNORE INTO user_progress(user_id,book_id,percentage,location,updated_at) "
+                    "SELECT ?, book_id, percentage, location, updated_at FROM progress",
+                    (admin["id"],),
+                )
+                db.commit()
+
+
+def get_user_by_token(token):
+    token = str(token or "").strip()
+    if not token:
+        return None
+    with DB_LOCK:
+        row = db.execute(
+            "SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id "
+            "WHERE s.token=? AND s.expires_at>? AND u.disabled=0 LIMIT 1",
+            (token, now_iso()),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def token_from_request(handler, query=None):
+    auth = handler.headers.get("Authorization") or ""
+    if auth.lower().startswith("bearer "):
+        return auth[7:].strip()
+    tok = handler.headers.get("X-Auth-Token")
+    if tok:
+        return tok.strip()
+    if query:
+        tok = (query.get("token") or [""])[0]
+        if tok:
+            return tok.strip()
+    return ""
+
+
+def current_user(handler, query=None):
+    return get_user_by_token(token_from_request(handler, query))
+
+
+def is_admin_user(user):
+    return bool(user) and user.get("role") == "admin"
+
+
+def create_session(user_id):
+    token = secrets.token_hex(32)
+    now = datetime.now(timezone.utc)
+    expires = (now + timedelta(days=SESSION_DAYS)).isoformat(
+        timespec="milliseconds"
+    ).replace("+00:00", "Z")
+    with DB_LOCK:
+        db.execute(
+            "INSERT INTO sessions(token,user_id,created_at,expires_at) VALUES(?,?,?,?)",
+            (token, user_id, now_iso(), expires),
+        )
+        db.commit()
+    return token
+
+
+def assignment_sets(user_id):
+    with DB_LOCK:
+        rows = db.execute(
+            "SELECT kind, value FROM assignments WHERE user_id=?", (user_id,)
+        ).fetchall()
+    books = {str(r["value"]) for r in rows if r["kind"] == "book"}
+    series = {str(r["value"]).strip() for r in rows if r["kind"] == "series" and str(r["value"]).strip()}
+    return books, series
+
+
+def filter_books_for_user(user, books):
+    if is_admin_user(user):
+        return books
+    allowed_ids, allowed_series = assignment_sets(user["id"])
+    out = []
+    for b in books:
+        if b.get("id") in allowed_ids:
+            out.append(b)
+            continue
+        s = str(b.get("series") or "").strip()
+        if s and s in allowed_series:
+            out.append(b)
+    return out
+
+
+def user_can_access_book(user, book):
+    if is_admin_user(user):
+        return True
+    allowed_ids, allowed_series = assignment_sets(user["id"])
+    if book.get("id") in allowed_ids:
+        return True
+    s = str(book.get("series") or "").strip()
+    return bool(s and s in allowed_series)
+
+
+def user_assignment_payload(user_id):
+    bk, sr = assignment_sets(user_id)
+    return {"book_ids": sorted(bk), "series": sorted(sr)}
+
+
+def add_reading_seconds(user_id, book_id, seconds):
+    try:
+        sec = int(seconds)
+    except (TypeError, ValueError):
+        sec = 0
+    if not book_id or sec <= 0:
+        return 0
+    sec = min(sec, 3600)
+    day = cn_today()
+    ts = now_iso()
+    with DB_LOCK:
+        db.execute(
+            "INSERT INTO reading_stats(user_id,book_id,day,seconds,updated_at) VALUES(?,?,?,?,?) "
+            "ON CONFLICT(user_id,book_id,day) DO UPDATE SET "
+            "seconds=seconds+excluded.seconds, updated_at=excluded.updated_at",
+            (user_id, book_id, day, sec, ts),
+        )
+        db.commit()
+    return sec
+
+
+def user_reading_payload(user_row, include_books=True):
+    """某个用户的阅读记录：进度、累计/今日/本周/本月时长、近 30 天趋势、逐本明细。"""
+    uid = user_row["id"]
+    with DB_LOCK:
+        brows = {
+            r["id"]: dict(r)
+            for r in db.execute(
+                "SELECT id,title,author,series,type,filename,cover_url FROM books WHERE deleted=0"
+            ).fetchall()
+        }
+        prows = db.execute(
+            "SELECT book_id,percentage,location,updated_at FROM user_progress WHERE user_id=?",
+            (uid,),
+        ).fetchall()
+        srows = db.execute(
+            "SELECT book_id,day,seconds,updated_at FROM reading_stats WHERE user_id=?",
+            (uid,),
+        ).fetchall()
+    progress_map = {r["book_id"]: dict(r) for r in prows}
+    sec_by_book = {}
+    last_by_book = {}
+    day_totals = Counter()
+    for r in srows:
+        bid = r["book_id"]
+        secs = int(r["seconds"] or 0)
+        if secs:
+            sec_by_book[bid] = sec_by_book.get(bid, 0) + secs
+            day_totals[r["day"]] += secs
+            if (r["updated_at"] or "") > last_by_book.get(bid, ""):
+                last_by_book[bid] = r["updated_at"] or ""
+    books = []
+    book_ids = set(progress_map) | set(sec_by_book)
+    if include_books:
+        for bid in book_ids:
+            b = brows.get(bid)
+            p = progress_map.get(bid)
+            if not b and not p:
+                continue
+            pct = round(float(p["percentage"]), 2) if p else 0
+            pr_at = (p.get("updated_at") if p else "") or ""
+            secs = sec_by_book.get(bid, 0)
+            last_at = max(pr_at, last_by_book.get(bid, ""))
+            if not pct and not secs and not p:
+                continue
+            books.append({
+                "book_id": bid,
+                "title": (b or {}).get("title") or "已删除的书",
+                "author": (b or {}).get("author") or "",
+                "series": (b or {}).get("series") or "",
+                "progress": pct,
+                "progress_at": pr_at or None,
+                "seconds": secs,
+                "last_read_at": last_at or None,
+            })
+        books.sort(key=lambda x: x.get("last_read_at") or "", reverse=True)
+    today = datetime.now(CN_TZ).date()
+    trend = []
+    for offset in range(29, -1, -1):
+        d = (today - timedelta(days=offset)).isoformat()
+        trend.append({"day": d, "seconds": int(day_totals.get(d, 0))})
+    total_seconds = int(sum(sec_by_book.values()))
+    week_days = {(today - timedelta(days=i)).isoformat() for i in range(7)}
+    month_days = {(today - timedelta(days=i)).isoformat() for i in range(30)}
+    week_seconds = sum(int(day_totals.get(d, 0)) for d in week_days)
+    month_seconds = sum(int(day_totals.get(d, 0)) for d in month_days)
+    today_seconds = int(day_totals.get(today.isoformat(), 0))
+    reading_books = 0
+    finished = 0
+    last_read_at = ""
+    for bid in book_ids:
+        p = progress_map.get(bid) or {}
+        pct = float(p.get("percentage") or 0)
+        secs = sec_by_book.get(bid, 0)
+        if pct > 0 or secs > 0:
+            reading_books += 1
+        if pct >= 99.5:
+            finished += 1
+        last_read_at = max(
+            last_read_at,
+            (p.get("updated_at") or "") if p else "",
+            last_by_book.get(bid, ""),
+        )
+    if is_admin_user(user_row):
+        assigned_count = len(brows)
+    else:
+        assigned_count = len(filter_books_for_user(user_row, list(brows.values())))
+    return {
+        "user": public_user(user_row),
+        "assigned_count": assigned_count,
+        "reading_books": reading_books,
+        "finished": finished,
+        "total_seconds": total_seconds,
+        "today_seconds": today_seconds,
+        "week_seconds": week_seconds,
+        "month_seconds": month_seconds,
+        "last_read_at": last_read_at or None,
+        "trend": trend,
+        "books": books if include_books else [],
+    }
+
+
+ensure_auth_tables()
 
 
 def row_to_book(row):
@@ -401,11 +750,10 @@ def apply_changes(changes):
     return applied
 
 
-def attach_progress(books):
-    """把阅读进度并到书目上（progress 0-100 / progress_at / progress_location）。
+def attach_progress(books, user_id):
+    """把该用户的阅读进度并到书目上（progress 0-100 / progress_at / progress_location）。
 
-    进度单独一张表，因为它是高频写入的，混进 books 会让 updated_at 一直变，
-    导致同步时把书目标记成「有更新」并反复推送。
+    进度按用户分开存（user_progress），不同人读同一本书互不影响。
     """
     if not books:
         return books
@@ -416,8 +764,9 @@ def attach_progress(books):
             chunk = ids[i:i + 400]
             marks = ",".join("?" for _ in chunk)
             rows = db.execute(
-                "SELECT book_id,percentage,location,updated_at FROM progress WHERE book_id IN (" + marks + ")",
-                chunk,
+                "SELECT book_id,percentage,location,updated_at FROM user_progress "
+                "WHERE user_id=? AND book_id IN (" + marks + ")",
+                [user_id] + chunk,
             ).fetchall()
             for row in rows:
                 result[row["book_id"]] = dict(row)
@@ -1479,6 +1828,8 @@ def purge_books(ids):
                                 pass
             db.execute("DELETE FROM books WHERE id=?", (bid,))
             db.execute("DELETE FROM progress WHERE book_id=?", (bid,))
+            db.execute("DELETE FROM user_progress WHERE book_id=?", (bid,))
+            db.execute("DELETE FROM reading_stats WHERE book_id=?", (bid,))
             db.execute(
                 "INSERT OR REPLACE INTO tombstones(book_id, purged_at) VALUES(?,?)",
                 (bid, now_iso()),
@@ -2050,7 +2401,8 @@ def render_opds(handler, path, query):
     if path == "/opds/reading":
         with DB_LOCK:
             ids = [r["book_id"] for r in db.execute(
-                "SELECT book_id FROM progress WHERE percentage>0 ORDER BY updated_at DESC"
+                "SELECT book_id, MAX(updated_at) AS updated_at FROM user_progress "
+                "WHERE percentage>0 GROUP BY book_id ORDER BY updated_at DESC"
             ).fetchall()]
         books, total = opds_query_books("", [], "updated_at DESC", 1, 500)
         order = {bid: i for i, bid in enumerate(ids)}
@@ -2163,6 +2515,19 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path
         query = urllib.parse.parse_qs(parsed.query)
 
+        # 公开入口：健康检查、App 版本、APK 下载、封面图、OPDS
+        public = (
+            path in ("/api/health", "/api/app/version", "/api")
+            or path.startswith("/api/covers/")
+            or path in ("/download", "/")
+            or path.startswith("/download/")
+            or path == "/opds"
+            or path.startswith("/opds/")
+        )
+        user = current_user(self, query)
+        if not public and not user:
+            return send_json(self, 401, {"error": "请先登录"})
+
         if path == "/api/health":
             return send_json(self, 200, {"ok": True, "time": now_iso()})
 
@@ -2174,7 +2539,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_xml(xml, ctype)
 
         if path == "/api/stats":
-            return send_json(self, 200, compute_stats(attach_progress(active_books())))
+            if not is_admin_user(user):
+                return send_json(self, 403, {"error": "需要管理员权限"})
+            return send_json(self, 200, compute_stats(attach_progress(active_books(), user["id"])))
 
         if path == "/api/app/version":
             return send_json(self, 200, read_app_version())
@@ -2214,8 +2581,63 @@ class Handler(BaseHTTPRequestHandler):
                 ],
             })
 
-        # 判重预查：App 扫到 ISBN 后先问一句，命中就不弹表单了
+        if path == "/api/auth/me":
+            return send_json(self, 200, {"user": public_user(user)})
+
+        if path == "/api/me/reading":
+            return send_json(self, 200, user_reading_payload(user, include_books=True))
+
+        if path == "/api/users/reading":
+            if not is_admin_user(user):
+                return send_json(self, 403, {"error": "需要管理员权限"})
+            with DB_LOCK:
+                urows = db.execute(
+                    "SELECT * FROM users ORDER BY created_at, username"
+                ).fetchall()
+            out = []
+            for r in urows:
+                ur = dict(r)
+                payload = user_reading_payload(ur, include_books=False)
+                out.append({
+                    "user": payload["user"],
+                    "assigned_count": payload["assigned_count"],
+                    "reading_books": payload["reading_books"],
+                    "finished": payload["finished"],
+                    "total_seconds": payload["total_seconds"],
+                    "today_seconds": payload["today_seconds"],
+                    "week_seconds": payload["week_seconds"],
+                    "month_seconds": payload["month_seconds"],
+                    "last_read_at": payload["last_read_at"],
+                })
+            return send_json(self, 200, {"users": out})
+
+        if path.startswith("/api/users/") and path.endswith("/reading"):
+            if not is_admin_user(user):
+                return send_json(self, 403, {"error": "需要管理员权限"})
+            uid = urllib.parse.unquote(path[len("/api/users/"):-len("/reading")])
+            with DB_LOCK:
+                urow = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+            if not urow:
+                return send_json(self, 404, {"error": "用户不存在"})
+            return send_json(self, 200, user_reading_payload(dict(urow), include_books=True))
+
+        if path == "/api/users":
+            if not is_admin_user(user):
+                return send_json(self, 403, {"error": "需要管理员权限"})
+            with DB_LOCK:
+                urows = db.execute(
+                    "SELECT * FROM users ORDER BY created_at, username"
+                ).fetchall()
+            users = []
+            for r in urows:
+                u = public_user(r)
+                u["assignments"] = user_assignment_payload(r["id"])
+                users.append(u)
+            return send_json(self, 200, {"users": users})
+
         if path == "/api/books/find":
+            if not is_admin_user(user):
+                return send_json(self, 403, {"error": "需要管理员权限"})
             dup = find_duplicate(
                 isbn=(query.get("isbn") or [""])[0],
                 filename=(query.get("filename") or [""])[0],
@@ -2239,16 +2661,22 @@ class Handler(BaseHTTPRequestHandler):
             sql = "SELECT * FROM books WHERE " + " AND ".join(where) + " ORDER BY created_at DESC"
             with DB_LOCK:
                 rows = db.execute(sql, args).fetchall()
-            books = sort_books_by_recent_read(attach_progress([row_to_book(r) for r in rows]))
+            books = [row_to_book(r) for r in rows]
+            books = filter_books_for_user(user, books)
+            books = sort_books_by_recent_read(attach_progress(books, user["id"]))
             return send_json(self, 200, {"books": books, "serverTime": now_iso()})
 
         if path == "/api/recycle":
+            if not is_admin_user(user):
+                return send_json(self, 403, {"error": "需要管理员权限"})
             return send_json(self, 200, {
-                "books": attach_progress(deleted_books()),
+                "books": attach_progress(deleted_books(), user["id"]),
                 "serverTime": now_iso(),
             })
 
         if path == "/api/series":
+            if not is_admin_user(user):
+                return send_json(self, 403, {"error": "需要管理员权限"})
             with DB_LOCK:
                 rows = db.execute(
                     "SELECT series, COUNT(*) AS n FROM books "
@@ -2261,10 +2689,10 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/progress":
             since = (query.get("since") or [""])[0]
-            sql = "SELECT * FROM progress"
-            args = []
+            sql = "SELECT book_id, percentage, location, updated_at FROM user_progress WHERE user_id=?"
+            args = [user["id"]]
             if since:
-                sql += " WHERE updated_at>?"
+                sql += " AND updated_at>?"
                 args.append(since)
             with DB_LOCK:
                 rows = db.execute(sql + " ORDER BY updated_at", args).fetchall()
@@ -2274,6 +2702,8 @@ class Handler(BaseHTTPRequestHandler):
             })
 
         if path == "/api/search/title":
+            if not is_admin_user(user):
+                return send_json(self, 403, {"error": "需要管理员权限"})
             q = (query.get("q") or [""])[0]
             try:
                 limit = max(1, min(30, int((query.get("limit") or ["12"])[0])))
@@ -2282,6 +2712,8 @@ class Handler(BaseHTTPRequestHandler):
             return send_json(self, 200, search_books_by_title(q, limit))
 
         if path.startswith("/api/isbn/"):
+            if not is_admin_user(user):
+                return send_json(self, 403, {"error": "需要管理员权限"})
             return send_json(self, 200, get_isbn_meta(path[len("/api/isbn/"):]))
 
         if path.startswith("/api/covers/"):
@@ -2293,6 +2725,14 @@ class Handler(BaseHTTPRequestHandler):
             fp = safe_path(path[len("/api/files/"):])
             if not fp:
                 return send_json(self, 400, {"error": "bad filename"})
+            fname = os.path.basename(fp)
+            with DB_LOCK:
+                brow = db.execute(
+                    "SELECT * FROM books WHERE deleted=0 AND filename=? LIMIT 1", (fname,)
+                ).fetchone()
+            if not is_admin_user(user):
+                if not brow or not user_can_access_book(user, row_to_book(brow)):
+                    return send_json(self, 403, {"error": "无权访问这本书"})
             return self.send_file(fp, download="download" in query)
 
         if path == "/download" or path == "/":
@@ -2383,8 +2823,179 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
+        if path == "/api/auth/login":
+            body = self.read_json()
+            username = str(body.get("username") or "").strip()
+            password = str(body.get("password") or "")
+            if not username or not password:
+                return send_json(self, 400, {"error": "请输入账号和密码"})
+            with DB_LOCK:
+                row = db.execute(
+                    "SELECT * FROM users WHERE username=? LIMIT 1", (username,)
+                ).fetchone()
+            if not row or not verify_password(password, row["password_hash"]):
+                return send_json(self, 401, {"error": "账号或密码错误"})
+            if row["disabled"]:
+                return send_json(self, 403, {"error": "账号已停用，请联系管理员"})
+            token = create_session(row["id"])
+            return send_json(self, 200, {"token": token, "user": public_user(row)})
+
+        user = current_user(self, None)
+        if not user:
+            return send_json(self, 401, {"error": "请先登录"})
+
+        if path == "/api/auth/logout":
+            tok = token_from_request(self, None)
+            if tok:
+                with DB_LOCK:
+                    db.execute("DELETE FROM sessions WHERE token=?", (tok,))
+                    db.commit()
+            return send_json(self, 200, {"ok": True})
+
+        if path == "/api/auth/password":
+            body = self.read_json()
+            old_pw = str(body.get("old_password") or "")
+            new_pw = str(body.get("new_password") or "")
+            if len(new_pw) < 4:
+                return send_json(self, 400, {"error": "新密码至少 4 位"})
+            with DB_LOCK:
+                row = db.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone()
+            if not row or not verify_password(old_pw, row["password_hash"]):
+                return send_json(self, 400, {"error": "原密码不正确"})
+            with DB_LOCK:
+                db.execute(
+                    "UPDATE users SET password_hash=?, updated_at=? WHERE id=?",
+                    (hash_password(new_pw), now_iso(), user["id"]),
+                )
+                db.commit()
+            return send_json(self, 200, {"ok": True})
+
+        # ---- 用户管理（仅管理员） ----
+        if path == "/api/users":
+            if not is_admin_user(user):
+                return send_json(self, 403, {"error": "需要管理员权限"})
+            body = self.read_json()
+            username = str(body.get("username") or "").strip()
+            password = str(body.get("password") or "")
+            role = "admin" if body.get("role") == "admin" else "user"
+            display_name = str(body.get("display_name") or "").strip() or username
+            if not username or len(password) < 4:
+                return send_json(self, 400, {"error": "账号必填，密码至少 4 位"})
+            ts = now_iso()
+            uid = "u-" + uuid.uuid4().hex[:12]
+            with DB_LOCK:
+                exists = db.execute(
+                    "SELECT 1 FROM users WHERE username=? LIMIT 1", (username,)
+                ).fetchone()
+                if exists:
+                    return send_json(self, 409, {"error": "该账号已存在"})
+                db.execute(
+                    "INSERT INTO users(id,username,display_name,password_hash,role,disabled,created_at,updated_at) "
+                    "VALUES(?,?,?,?,?,0,?,?)",
+                    (uid, username, display_name, hash_password(password), role, ts, ts),
+                )
+                db.commit()
+                row = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+            u = public_user(row)
+            u["assignments"] = {"book_ids": [], "series": []}
+            return send_json(self, 200, {"user": u})
+
+        if path.startswith("/api/users/") and path.endswith("/assignments"):
+            if not is_admin_user(user):
+                return send_json(self, 403, {"error": "需要管理员权限"})
+            uid = urllib.parse.unquote(path[len("/api/users/"):-len("/assignments")])
+            with DB_LOCK:
+                urow = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+            if not urow:
+                return send_json(self, 404, {"error": "用户不存在"})
+            body = self.read_json()
+            book_ids = [str(x) for x in (body.get("book_ids") or []) if str(x).strip()]
+            series = sorted({clean_series(x) for x in (body.get("series") or []) if clean_series(x)})
+            ts = now_iso()
+            with DB_LOCK:
+                db.execute("DELETE FROM assignments WHERE user_id=?", (uid,))
+                for bid in book_ids:
+                    if db.execute("SELECT 1 FROM books WHERE id=? AND deleted=0", (bid,)).fetchone():
+                        db.execute(
+                            "INSERT OR IGNORE INTO assignments(user_id,kind,value,created_at) VALUES(?,?,?,?)",
+                            (uid, "book", bid, ts),
+                        )
+                for name in series:
+                    db.execute(
+                        "INSERT OR IGNORE INTO assignments(user_id,kind,value,created_at) VALUES(?,?,?,?)",
+                        (uid, "series", name, ts),
+                    )
+                db.commit()
+            return send_json(self, 200, {"ok": True, "assignments": user_assignment_payload(uid)})
+
+        if path.startswith("/api/users/"):
+            # 修改用户（显示名 / 角色 / 停用 / 管理员重置密码）
+            if not is_admin_user(user):
+                return send_json(self, 403, {"error": "需要管理员权限"})
+            uid = urllib.parse.unquote(path[len("/api/users/"):])
+            with DB_LOCK:
+                row = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+            if not row:
+                return send_json(self, 404, {"error": "用户不存在"})
+            body = self.read_json()
+            new_role = row["role"]
+            if "role" in body:
+                new_role = "admin" if body.get("role") == "admin" else "user"
+            new_disabled = row["disabled"]
+            if "disabled" in body:
+                new_disabled = 1 if body.get("disabled") else 0
+            new_name = row["display_name"]
+            if "display_name" in body:
+                new_name = str(body.get("display_name") or "").strip() or row["username"]
+            # 至少保留一个可用的管理员
+            if row["role"] == "admin" and (new_role != "admin" or new_disabled):
+                with DB_LOCK:
+                    others = db.execute(
+                        "SELECT COUNT(*) AS n FROM users WHERE role='admin' AND disabled=0 AND id<>?",
+                        (uid,),
+                    ).fetchone()["n"]
+                if not others:
+                    return send_json(self, 400, {"error": "至少要保留一个可用的管理员"})
+            if uid == user["id"] and new_disabled:
+                return send_json(self, 400, {"error": "不能停用当前登录的账号"})
+            new_pw = str(body.get("password") or "")
+            if new_pw and len(new_pw) < 4:
+                return send_json(self, 400, {"error": "密码至少 4 位"})
+            with DB_LOCK:
+                db.execute(
+                    "UPDATE users SET display_name=?, role=?, disabled=?, updated_at=? WHERE id=?",
+                    (new_name, new_role, new_disabled, now_iso(), uid),
+                )
+                if new_pw:
+                    db.execute(
+                        "UPDATE users SET password_hash=?, updated_at=? WHERE id=?",
+                        (hash_password(new_pw), now_iso(), uid),
+                    )
+                if new_disabled:
+                    db.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
+                db.commit()
+                row = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+            u = public_user(row)
+            u["assignments"] = user_assignment_payload(uid)
+            return send_json(self, 200, {"user": u})
+
+        if path == "/api/reading":
+            body = self.read_json()
+            items = body.get("items") if isinstance(body.get("items"), list) else [body]
+            saved = 0
+            for it in items:
+                if not isinstance(it, dict):
+                    continue
+                bid = str(it.get("book_id") or "").strip()
+                if not bid:
+                    continue
+                saved += add_reading_seconds(user["id"], bid, it.get("seconds"))
+            return send_json(self, 200, {"ok": True, "saved": saved})
+
         # 回收站：复原与彻底删除。ids 来自 body，单个 id 也接受。
         if path in ("/api/recycle/restore", "/api/recycle/purge"):
+            if not is_admin_user(user):
+                return send_json(self, 403, {"error": "需要管理员权限"})
             body = self.read_json()
             ids = body.get("ids")
             if ids is None and body.get("id") is not None:
@@ -2398,18 +3009,26 @@ class Handler(BaseHTTPRequestHandler):
             return send_json(self, 200, {"purged": purged, "serverTime": now_iso()})
 
         if path == "/api/books" or path == "/api/sync":
+            if path == "/api/books" and not is_admin_user(user):
+                return send_json(self, 403, {"error": "普通用户只能阅读，不能修改书库"})
             body = self.read_json()
-            changes = body.get("changes") if path == "/api/sync" else [{"op": "upsert", "book": body}]
-            if not isinstance(changes, list):
-                return send_json(self, 400, {"error": "changes must be a list"})
-            applied = apply_changes(changes)
+            if path == "/api/books":
+                changes = [{"op": "upsert", "book": body}]
+                applied = apply_changes(changes)
+            else:
+                raw_changes = body.get("changes") or []
+                if not isinstance(raw_changes, list):
+                    return send_json(self, 400, {"error": "changes must be a list"})
+                if is_admin_user(user):
+                    applied = apply_changes(raw_changes) if raw_changes else []
+                else:
+                    # 普通用户只拉书单：本地遗留的改动全部确认丢弃，不写库
+                    applied = [str(c.get("key")) for c in raw_changes if isinstance(c, dict) and c.get("key")]
             since = (body.get("since") or "") if path == "/api/sync" else ""
             where, args = (["updated_at>?"], [since]) if since else (["1=1"], [])
             with DB_LOCK:
                 rows = db.execute("SELECT * FROM books WHERE " + " AND ".join(where) + " ORDER BY updated_at", args).fetchall()
-                # 服务器当前「有效书单」的全量 id（不受 since 增量限制）。
-                # App 用它做对比：本地有、但服务器书单里没有的书 = 已被服务器删除（含彻底删除/同名重导入的旧书）。
-                active_ids = [r["id"] for r in db.execute("SELECT id FROM books WHERE deleted=0").fetchall()]
+                all_active_rows = db.execute("SELECT * FROM books WHERE deleted=0").fetchall()
                 # 墓碑（被彻底删除的书）：下发给 App，让它把本地仍有缓存副本的书标成「远程已删」。
                 # 用同一 since 做增量；首次同步（since 为空）下发全部，保证历史已删书也能显示角标。
                 if since:
@@ -2421,12 +3040,19 @@ class Handler(BaseHTTPRequestHandler):
                     tomb_rows = db.execute(
                         "SELECT book_id, purged_at FROM tombstones ORDER BY purged_at"
                     ).fetchall()
+            out_books = filter_books_for_user(user, [row_to_book(r) for r in rows])
+            active_ids = [
+                b["id"]
+                for b in filter_books_for_user(user, [row_to_book(r) for r in all_active_rows])
+            ]
             purged = [{"id": r["book_id"], "purged_at": r["purged_at"]} for r in tomb_rows]
-            return send_json(self, 200, {"applied": applied, "books": attach_progress([row_to_book(r) for r in rows]), "purged": purged, "activeIds": active_ids, "serverTime": now_iso()})
+            return send_json(self, 200, {"applied": applied, "books": attach_progress(out_books, user["id"]), "purged": purged, "activeIds": active_ids, "serverTime": now_iso()})
 
         # 入库前判重：App 扫码 / 导入文件都先问这里，避免同一本书重复入库。
         # 返回 duplicate=true 时带上已有的那条，客户端直接提示「书库里已经有这本」。
         if path == "/api/books/import":
+            if not is_admin_user(user):
+                return send_json(self, 403, {"error": "需要管理员权限"})
             body = self.read_json()
             dup = find_duplicate(
                 isbn=body.get("isbn"),
@@ -2449,6 +3075,8 @@ class Handler(BaseHTTPRequestHandler):
 
         # 把多本书归到同一个系列（书架折叠成一个文件夹）；series 传空 = 移出系列
         if path == "/api/books/batch/series":
+            if not is_admin_user(user):
+                return send_json(self, 403, {"error": "需要管理员权限"})
             body = self.read_json()
             ids = body.get("ids") or []
             if not isinstance(ids, list) or not ids:
@@ -2477,6 +3105,7 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(items, list):
                 return send_json(self, 400, {"error": "items must be a list"})
             applied = []
+            uid = user["id"]
             with DB_LOCK:
                 for item in items:
                     bid = str(item.get("book_id") or "").strip()
@@ -2491,7 +3120,8 @@ class Handler(BaseHTTPRequestHandler):
                     if location is not None and not isinstance(location, str):
                         location = json.dumps(location, ensure_ascii=False)
                     existing = db.execute(
-                        "SELECT percentage, location, updated_at FROM progress WHERE book_id=?", (bid,)
+                        "SELECT percentage, location, updated_at FROM user_progress WHERE user_id=? AND book_id=?",
+                        (uid, bid),
                     ).fetchone()
                     old_ts = (existing["updated_at"] or "") if existing else ""
                     # updated_at 记录「最近一次看过」的时间：哪怕只是重新打开、
@@ -2506,26 +3136,33 @@ class Handler(BaseHTTPRequestHandler):
                         old_loc = existing["location"]
                         if pct < old_pct or (pct == old_pct and (location or None) == (old_loc or None)):
                             if ts != old_ts:
-                                db.execute("UPDATE progress SET updated_at=? WHERE book_id=?", (ts, bid))
+                                db.execute(
+                                    "UPDATE user_progress SET updated_at=? WHERE user_id=? AND book_id=?",
+                                    (ts, uid, bid),
+                                )
                             applied.append(bid)  # 未采纳但已处理，让客户端清掉队列
                             continue
                     db.execute(
-                        "INSERT INTO progress(book_id,percentage,location,updated_at) VALUES(?,?,?,?) "
-                        "ON CONFLICT(book_id) DO UPDATE SET percentage=excluded.percentage,"
+                        "INSERT INTO user_progress(user_id,book_id,percentage,location,updated_at) VALUES(?,?,?,?,?) "
+                        "ON CONFLICT(user_id,book_id) DO UPDATE SET percentage=excluded.percentage,"
                         "location=excluded.location,updated_at=excluded.updated_at",
-                        (bid, max(pct, float(existing["percentage"] or 0)) if existing else pct, location, ts),
+                        (uid, bid, max(pct, float(existing["percentage"] or 0)) if existing else pct, location, ts),
                     )
                     applied.append(bid)
                 db.commit()
             return send_json(self, 200, {"applied": applied, "serverTime": now_iso()})
 
         if path == "/api/books/batch/enrich":
+            if not is_admin_user(user):
+                return send_json(self, 403, {"error": "需要管理员权限"})
             body = self.read_json()
             mode = body.get("mode") or "missing"
             limit = int(body.get("limit") or 50)
             return send_json(self, 200, enrich_many(mode, limit))
 
         if path.startswith("/api/books/") and path.endswith("/enrich"):
+            if not is_admin_user(user):
+                return send_json(self, 403, {"error": "需要管理员权限"})
             bid = urllib.parse.unquote(path[len("/api/books/"):-len("/enrich")])
             if not bid:
                 return send_json(self, 400, {"error": "bad id"})
@@ -2533,6 +3170,8 @@ class Handler(BaseHTTPRequestHandler):
             return send_json(self, 200, enrich_book(bid, force=bool(body.get("force"))))
 
         if path.startswith("/api/upload/"):
+            if not is_admin_user(user):
+                return send_json(self, 403, {"error": "需要管理员权限"})
             name = os.path.basename(urllib.parse.unquote(path[len("/api/upload/"):]))
             if not name or name in (".", ".."):
                 return send_json(self, 400, {"error": "bad filename"})
@@ -2554,8 +3193,38 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         parsed = urllib.parse.urlparse(self.path)
-        if parsed.path.startswith("/api/books/"):
-            bid = parsed.path[len("/api/books/"):]
+        path = parsed.path
+        user = current_user(self, None)
+        if not user:
+            return send_json(self, 401, {"error": "请先登录"})
+        if path.startswith("/api/users/"):
+            if not is_admin_user(user):
+                return send_json(self, 403, {"error": "需要管理员权限"})
+            uid = urllib.parse.unquote(path[len("/api/users/"):])
+            if uid == user["id"]:
+                return send_json(self, 400, {"error": "不能删除当前登录的账号"})
+            with DB_LOCK:
+                row = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+                if not row:
+                    return send_json(self, 404, {"error": "用户不存在"})
+                if row["role"] == "admin":
+                    others = db.execute(
+                        "SELECT COUNT(*) AS n FROM users WHERE role='admin' AND disabled=0 AND id<>?",
+                        (uid,),
+                    ).fetchone()["n"]
+                    if not others:
+                        return send_json(self, 400, {"error": "至少要保留一个可用的管理员"})
+                db.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
+                db.execute("DELETE FROM assignments WHERE user_id=?", (uid,))
+                db.execute("DELETE FROM user_progress WHERE user_id=?", (uid,))
+                db.execute("DELETE FROM reading_stats WHERE user_id=?", (uid,))
+                db.execute("DELETE FROM users WHERE id=?", (uid,))
+                db.commit()
+            return send_json(self, 200, {"id": uid, "deleted": True})
+        if path.startswith("/api/books/"):
+            if not is_admin_user(user):
+                return send_json(self, 403, {"error": "普通用户只能阅读，不能删除图书"})
+            bid = urllib.parse.unquote(path[len("/api/books/"):])
             ts = now_iso()
             with DB_LOCK:
                 db.execute("UPDATE books SET deleted=1,updated_at=? WHERE id=?", (ts, bid))

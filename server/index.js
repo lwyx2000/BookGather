@@ -295,7 +295,7 @@ app.post('/api/ai/ping', async (req, res) => {
   }, res);
 });
 
-app.post('/api/books/upload', function(req, res) {
+app.post('/api/books/upload', requireAdmin, function(req, res) {
   console.log('Received upload request');
   console.log('Request body:', req.body);
   console.log('Request files:', req.files);
@@ -370,46 +370,71 @@ function findFilePath(filename) {
   return null;
 }
 
-// 书籍下载接口
-app.get('/api/books/:filename', (req, res) => {
-  try {
-    const filename = req.params.filename;
-    const filePath = findFilePath(filename);
-    
-    if (!filePath) {
-      console.error(`Download error: Book not found - ${filename}`);
-      return res.status(404).json({ error: 'Book not found' });
+// ---- 账号鉴权：Node 仅负责文件与 AI，权限仍以 Python 书库服务（8102）为准 ----
+function fetchAuthUser(req, cb) {
+  const headers = {};
+  if (req.headers.authorization) headers.authorization = req.headers.authorization;
+  if (req.headers['x-auth-token']) headers['x-auth-token'] = req.headers['x-auth-token'];
+  const pyReq = http.request(
+    {
+      host: PYTHON_API_HOST,
+      port: PYTHON_API_PORT,
+      path: '/api/auth/me',
+      method: 'GET',
+      headers,
+      timeout: 5000
+    },
+    (pyRes) => {
+      let data = '';
+      pyRes.on('data', (chunk) => (data += chunk));
+      pyRes.on('end', () => {
+        try {
+          const j = JSON.parse(data);
+          cb(j && j.user ? j.user : null);
+        } catch (e) {
+          cb(null);
+        }
+      });
     }
-    
-    const stats = fs.statSync(filePath);
-    console.log(`Book downloaded: ${filename} (${Math.round(stats.size / 1024 / 1024 * 100) / 100}MB)`);
-    
-    res.sendFile(filePath);
-  } catch (error) {
-    console.error('Download error:', error);
-    res.status(500).json({ error: 'Download failed' });
-  }
-});
+  );
+  pyReq.on('error', () => cb(null));
+  pyReq.on('timeout', () => {
+    pyReq.destroy();
+    cb(null);
+  });
+  pyReq.end();
+}
 
-// 检查书籍是否存在
-app.head('/api/books/:filename', (req, res) => {
-  try {
-    const filename = req.params.filename;
-    const filePath = findFilePath(filename);
-    
-    if (filePath) {
-      res.status(200).end();
-    } else {
-      res.status(404).end();
+function requireAdmin(req, res, next) {
+  fetchAuthUser(req, (user) => {
+    if (!user) return res.status(401).json({ error: '请先登录' });
+    if (user.role !== 'admin') {
+      return res.status(403).json({ error: '需要管理员权限' });
     }
-  } catch (error) {
-    console.error('Check existence error:', error);
-    res.status(500).end();
-  }
-});
+    next();
+  });
+}
 
-// 删除书籍接口
-app.delete('/api/books/:filename', (req, res) => {
+// 书籍文件读取：转给 Python /api/files/<filename>，由它按登录用户与图书分配做权限校验
+function proxyBookFile(req, res) {
+  const filename = req.params.filename;
+  const queryIndex = req.originalUrl.indexOf('?');
+  const query = queryIndex >= 0 ? req.originalUrl.slice(queryIndex) : '';
+  proxyRequest(
+    req,
+    res,
+    `/api/files/${encodeURIComponent(filename)}${query}`
+  );
+}
+
+// 书籍下载接口（走 Python 书库权限校验）
+app.get('/api/books/:filename', proxyBookFile);
+
+// 检查书籍是否存在（走 Python 书库权限校验）
+app.head('/api/books/:filename', proxyBookFile);
+
+// 删除书籍接口（仅管理员）
+app.delete('/api/books/:filename', requireAdmin, (req, res) => {
   try {
     const filename = req.params.filename;
     const filePath = findFilePath(filename);
@@ -430,8 +455,8 @@ app.delete('/api/books/:filename', (req, res) => {
   }
 });
 
-// 获取所有书籍列表
-app.get('/api/books', (req, res) => {
+// 获取所有书籍列表（仅管理员）
+app.get('/api/books', requireAdmin, (req, res) => {
   try {
     // 合并两个目录中的文件列表
     const ebookFiles = fs.readdirSync(BOOKS_DIR).map(file => ({

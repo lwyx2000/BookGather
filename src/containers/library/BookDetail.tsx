@@ -13,6 +13,7 @@ import {
 } from "../../services/libraryApi";
 import { coverLetter, progressText, isReadingBook } from "./hooks";
 import { SeriesDialog } from "./series";
+import { isAdminUser } from "../../services/auth";
 
 interface Props {
   book: ServerBook;
@@ -46,6 +47,7 @@ export default function BookDetail({
   /** 「添加到系列」弹窗：把当前这本书归入某个系列 */
   const [seriesOpen, setSeriesOpen] = useState(false);
   const [seriesNames, setSeriesNames] = useState<string[]>([]);
+  const isAdmin = isAdminUser();
 
   const isPhysical = book.type === "physical";
   const reading = isReadingBook(book);
@@ -196,18 +198,20 @@ export default function BookDetail({
               {book.publisher ? ` · ${book.publisher}` : ""}
             </p>
 
-            <div className="sj-status-switch">
-              {QUICK_STATUS.map((s) => (
-                <button
-                  key={s}
-                  className={book.status === s ? "sj-chip is-on" : "sj-chip"}
-                  disabled={savingStatus}
-                  onClick={() => setStatus(s)}
-                >
-                  {s === "在读" ? "正在读" : s}
-                </button>
-              ))}
-            </div>
+            {isAdmin ? (
+              <div className="sj-status-switch">
+                {QUICK_STATUS.map((s) => (
+                  <button
+                    key={s}
+                    className={book.status === s ? "sj-chip is-on" : "sj-chip"}
+                    disabled={savingStatus}
+                    onClick={() => setStatus(s)}
+                  >
+                    {s === "在读" ? "正在读" : s}
+                  </button>
+                ))}
+              </div>
+            ) : null}
 
             <dl className="sj-detail-fields">
               {fields.map((f) => (
@@ -257,14 +261,16 @@ export default function BookDetail({
               >
                 {Number(book.progress || 0) > 0 ? "继续阅读" : "开始阅读"}
               </button>
-              <button
-                className="sj-btn"
-                onClick={handleSync}
-                disabled={syncing || !book.filename}
-                title="从 EPUB 文件里读取书名、作者、出版社与内嵌封面"
-              >
-                {syncing ? "同步中…" : "同步封面信息"}
-              </button>
+              {isAdmin ? (
+                <button
+                  className="sj-btn"
+                  onClick={handleSync}
+                  disabled={syncing || !book.filename}
+                  title="从 EPUB 文件里读取书名、作者、出版社与内嵌封面"
+                >
+                  {syncing ? "同步中…" : "同步封面信息"}
+                </button>
+              ) : null}
               <button
                 className="sj-btn ghost"
                 disabled={!book.filename}
@@ -276,16 +282,24 @@ export default function BookDetail({
               </button>
             </>
           )}
-          <button className="sj-btn" onClick={() => onEdit(book)}>
-            编辑
-          </button>
-          <button className="sj-btn" onClick={openSeries} title="把这本书归入某个系列">
-            添加到系列
-          </button>
-          <span className="sj-detail-spacer" />
-          <button className="sj-btn danger" onClick={handleDelete}>
-            移除
-          </button>
+          {isAdmin ? (
+            <>
+              <button className="sj-btn" onClick={() => onEdit(book)}>
+                编辑
+              </button>
+              <button
+                className="sj-btn"
+                onClick={openSeries}
+                title="把这本书归入某个系列"
+              >
+                添加到系列
+              </button>
+              <span className="sj-detail-spacer" />
+              <button className="sj-btn danger" onClick={handleDelete}>
+                移除
+              </button>
+            </>
+          ) : null}
         </div>
       </div>
     </div>

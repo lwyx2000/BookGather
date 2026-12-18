@@ -16,15 +16,17 @@ import { askConfirm } from '../ui/confirm'
 import brandLogo from '../assets/logo-shijuan.png'
 
 const props = defineProps({
+  user: { type: Object, default: null },
   books: { type: Array, default: () => [] },
   online: { type: Boolean, default: false },
   serverTotal: { type: Number, default: null },
   lastSync: { type: String, default: '' },
   pending: { type: Number, default: 0 }
 })
-const emit = defineEmits(['sync', 'refresh', 'upgraded'])
+const emit = defineEmits(['sync', 'refresh', 'upgraded', 'logout'])
 
 const base = ref(getBase())
+const isAdmin = computed(() => props.user?.role === 'admin')
 const result = ref('')
 const testing = ref(false)
 const info = ref(null)
@@ -301,6 +303,14 @@ onMounted(async () => {
       <div class="me-stat"><b>{{ formatSize(totalBytes) }}</b><span>电子书容量</span></div>
     </div>
 
+    <div v-if="user" class="me-card" style="margin-bottom: 14px">
+      <div class="me-row">
+        <span>当前账号</span>
+        <span class="me-value">{{ user.display_name || user.username }}（{{ user.role === 'admin' ? '管理员' : '普通用户' }}）</span>
+      </div>
+      <button class="btn" style="width: 100%; margin-top: 10px" @click="emit('logout')">退出登录</button>
+    </div>
+
     <h3>服务器存储位置</h3>
     <div class="me-card">
       <button class="me-row path-row" @click="copyPath(storage.dataDir)">
@@ -362,6 +372,7 @@ onMounted(async () => {
       </label>
       <button class="btn primary" style="width: 100%; margin-top: 12px" @click="emit('sync')">立即同步</button>
       <button
+        v-if="isAdmin"
         class="btn"
         style="width: 100%; margin-top: 8px"
         :disabled="enriching"

@@ -44,8 +44,20 @@
     return b;
   }
 
+  function isAdmin() {
+    try {
+      var raw = localStorage.getItem("sj_auth_user");
+      if (!raw) return false;
+      var u = JSON.parse(raw);
+      return !!u && u.role === "admin";
+    } catch (e) {
+      return false;
+    }
+  }
+
   function decorate(dialog) {
     if (!dialog || injected.has(dialog)) return;
+    if (!isAdmin()) return;
     var actions = dialog.querySelector(".sj-detail-actions");
     if (!actions) return;
     var fn = currentFilename(dialog);

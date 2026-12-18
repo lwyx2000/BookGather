@@ -8,12 +8,13 @@ import ImportSheet from './components/ImportSheet.vue'
 import FilterRow from './components/FilterRow.vue'
 import BookDetail from './views/BookDetail.vue'
 import SearchPage from './views/SearchPage.vue'
+import LoginScreen from './views/LoginScreen.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import { showInfo } from './ui/confirm'
 import { allBooks, pendingCounts, saveBook, allPurged, getServerIds, compareRecency } from './db'
 import brandLogo from './assets/logo-shijuan.png'
 import { bootstrap, syncNow } from './sync'
-import { api, getBase } from './api'
+import { api, getBase, getToken, getAuthUser, clearAuth } from './api'
 import { checkUpdate, downloadAndInstall, ignoreVersion } from './updater'
 import { haptic } from './haptics'
 import { theme, toggleTheme } from './theme'
@@ -36,6 +37,9 @@ const updating = ref(false)
 const updateMsg = ref('')
 
 const online = ref(false)
+const authed = ref(!!getToken())
+const currentUser = ref(getAuthUser())
+const isAdminUser = computed(() => currentUser.value?.role === 'admin')
 const syncing = ref(false)
 const refreshing = ref(false)
 const pendingLeft = ref(0)
@@ -308,6 +312,26 @@ function jumpToFilter(payload = {}) {
 /* ---------- 阅读器 ---------- */
 let progressTimer = null
 let progressPending = null
+let readingTimer = null
+let readingSeconds = 0
+
+function flushReadingSeconds() {
+  const secs = readingSeconds
+  readingSeconds = 0
+  if (secs <= 0 || !readerBook.value) return
+  api.reading(readerBook.value.id, secs).catch(() => {})
+}
+
+function startReadingClock() {
+  clearInterval(readingTimer)
+  readingSeconds = 0
+  readingTimer = setInterval(() => {
+    if (!readerBook.value) return
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+    readingSeconds += 1
+    if (readingSeconds >= 30) flushReadingSeconds()
+  }, 1000)
+}
 
 function openReader(book) {
   if (!book || !book.filename) {
@@ -323,6 +347,7 @@ function openReader(book) {
     plain = { ...book }
   }
   readerBook.value = plain
+  startReadingClock()
 }
 
 function onReaderProgress(p) {
@@ -374,6 +399,8 @@ async function persistProgress() {
 }
 
 async function closeReader() {
+  clearInterval(readingTimer)
+  flushReadingSeconds()
   clearTimeout(progressTimer)
   await persistProgress()
   readerBook.value = null
@@ -484,7 +511,9 @@ onMounted(async () => {
   await bootstrap()
   await reload()
   // 连接探测 + 同步合并为首页加载时的这一次请求；不再定时轮询，也不随切后台/回前台重复请求。
-  doSync(false)
+  if (authed.value) doSync(false)
+  else status.value = '请先登录账号'
+  window.addEventListener('booklib-auth-expired', onAuthExpired)
   const info = await checkUpdate()
   if (info) updateInfo.value = info
 
@@ -508,7 +537,29 @@ onMounted(async () => {
   document.addEventListener('touchend', onEdgeEnd)
 })
 
+function onAuthExpired() {
+  authed.value = false
+  currentUser.value = null
+  online.value = false
+}
+
+function onLoginDone(user) {
+  currentUser.value = user || getAuthUser()
+  authed.value = true
+  status.value = '登录成功，正在同步…'
+  reload().then(() => doSync(false))
+}
+
+async function handleLogout() {
+  await api.logout()
+  clearAuth()
+  authed.value = false
+  currentUser.value = null
+  online.value = false
+}
+
 onBeforeUnmount(() => {
+  window.removeEventListener('booklib-auth-expired', onAuthExpired)
   if (navObserver) navObserver.disconnect()
   else window.removeEventListener('resize', measureNav)
   document.removeEventListener('touchstart', onEdgeStart)
@@ -519,6 +570,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="app">
+    <LoginScreen v-if="!authed" @done="onLoginDone" />
     <header class="app-header">
       <div class="header-row">
         <div class="brand">
@@ -580,7 +632,7 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <div v-if="isListTab" class="action-bar">
+    <div v-if="isListTab && isAdminUser" class="action-bar">
       <button class="action-primary" @click="openImport('scan')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
           <path d="M3 8V5a2 2 0 0 1 2-2h3" />
@@ -615,6 +667,7 @@ onBeforeUnmount(() => {
 
       <Me
         v-if="active === 'me'"
+        :user="currentUser"
         :books="activeBooks"
         :online="online"
         :server-total="serverTotal"
@@ -623,6 +676,7 @@ onBeforeUnmount(() => {
         @sync="doSync(true)"
         @refresh="reload"
         @upgraded="updateInfo = null"
+        @logout="handleLogout"
       />
 
       <template v-else>

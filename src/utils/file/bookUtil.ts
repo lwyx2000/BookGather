@@ -16,6 +16,7 @@ import i18n from "../../i18n";
 import { getCloudConfig } from "./common";
 import CoverUtil from "./coverUtil";
 import axios, { AxiosError } from "axios";
+import { getAuthToken } from "../../services/auth";
 declare var window: any;
 
 // 服务器API配置
@@ -24,6 +25,11 @@ const isDev = process.env.NODE_ENV === 'development';
 const SERVER_BASE_URL = process.env.REACT_APP_SERVER_URL || 
                         (isDev ? 'http://localhost:8000' : window.location.origin);
 const BOOKS_API_ENDPOINT = "/api/books";
+
+function authHeaders(): Record<string, string> {
+  const token = getAuthToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
 // 调试信息
 console.log(`Using server: ${SERVER_BASE_URL}`);
@@ -581,6 +587,7 @@ class BookUtil {
         `${SERVER_BASE_URL}${BOOKS_API_ENDPOINT}/${key}.${format.toLowerCase()}`,
         {
           responseType: 'arraybuffer',
+          headers: authHeaders(),
         }
       );
 
@@ -626,7 +633,8 @@ class BookUtil {
   static async checkBookExistOnServer(key: string, format: string): Promise<boolean> {
     try {
       const response = await axios.head(
-        `${SERVER_BASE_URL}${BOOKS_API_ENDPOINT}/${key}.${format.toLowerCase()}`
+        `${SERVER_BASE_URL}${BOOKS_API_ENDPOINT}/${key}.${format.toLowerCase()}`,
+        { headers: authHeaders() }
       );
       return response.status === 200;
     } catch (error) {
@@ -650,7 +658,8 @@ class BookUtil {
   static async deleteBookFromServer(key: string, format: string): Promise<void> {
     try {
       const response = await axios.delete(
-        `${SERVER_BASE_URL}${BOOKS_API_ENDPOINT}/${key}.${format.toLowerCase()}`
+        `${SERVER_BASE_URL}${BOOKS_API_ENDPOINT}/${key}.${format.toLowerCase()}`,
+        { headers: authHeaders() }
       );
       
       if (response.status === 200) {

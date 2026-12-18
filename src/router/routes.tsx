@@ -5,6 +5,9 @@ import StatsPage from "../containers/library/StatsPage";
 import KindlePage from "../containers/library/KindlePage";
 import GuidePage from "../containers/library/GuidePage";
 import MePage from "../containers/library/MePage";
+import ConversionsPage from "../containers/library/ConversionsPage";
+import UsersPage from "../containers/library/UsersPage";
+import UserReadingPage from "../containers/library/UserReadingPage";
 import LoadingPage from "../containers/loadingPage";
 
 // 与手机 App 一一对应：电子书 / 实体书 / 汇总 / 我的。
@@ -17,6 +20,9 @@ export const routes = [
   { path: "/manager/summary", component: StatsPage },
   { path: "/manager/kindle", component: KindlePage },
   { path: "/manager/guide", component: GuidePage },
+  { path: "/manager/conversions", component: ConversionsPage },
+  { path: "/manager/users", component: UsersPage },
+  { path: "/manager/user-reading", component: UserReadingPage },
   { path: "/manager/me", component: MePage },
   { path: "/manager/home", component: EbookPage },
   { path: "/manager/empty", component: EbookPage },
