@@ -1,0 +1,12 @@
+{
+  "appId": "com.sos.booklibrary.compat",
+  "appName": "拾卷兼容版",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "http",
+    "allowNavigation": ["192.168.3.53", "localhost"]
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

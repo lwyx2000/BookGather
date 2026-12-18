@@ -9,6 +9,17 @@ mobile/android/.idea/
 __pycache__/
 *.pyc
 
+# 兼容版（Android 6+）：源码与 android 工程入库，构建产物忽略
+mobile-compat/node_modules/
+mobile-compat/dist/
+mobile-compat/android/.gradle/
+mobile-compat/android/app/build/
+mobile-compat/android/local.properties
+mobile-compat/android/.idea/
+mobile-compat/android/build/
+mobile-compat/android/**/build/
+mobile-compat/.tmp/
+
 # BookGather web (dev) ignores
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 

@@ -1,0 +1,75 @@
+apply plugin: 'com.android.application'
+
+// 版本号与兼容版 web bundle 同源（mobile-compat/package.json）
+def appPkg = new groovy.json.JsonSlurper().parseText(file('../../package.json').text)
+
+android {
+    namespace = "com.sos.booklibrary.compat"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.sos.booklibrary.compat"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode(appPkg.androidVersionCode ?: 1)
+        versionName appPkg.version
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    // 与主版用同一把固定签名：兼容版自身升级能覆盖安装；两版包名不同，互不冲突
+    signingConfigs {
+        booklib {
+            def ksPath = System.getenv("BOOKLIB_KEYSTORE")
+            if (!ksPath) {
+                def repoKs = new File(project.projectDir, "book-library.keystore")
+                ksPath = repoKs.exists()
+                        ? repoKs.absolutePath
+                        : new File(System.getProperty("user.home"), ".android/debug.keystore").absolutePath
+            }
+            storeFile file(ksPath)
+            storePassword System.getenv("BOOKLIB_KEYSTORE_PASS") ?: "android"
+            keyAlias System.getenv("BOOKLIB_KEY_ALIAS") ?: "androiddebugkey"
+            keyPassword System.getenv("BOOKLIB_KEY_PASS") ?: "android"
+        }
+    }
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.booklib
+        }
+        release {
+            signingConfig signingConfigs.booklib
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

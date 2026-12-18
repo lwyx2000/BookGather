@@ -15,6 +15,7 @@ import {
   formatSize,
   getApiBase,
   getAppVersion,
+  getCompatAppVersion,
   getMyReading,
   health,
   logout,
@@ -71,6 +72,7 @@ const MePage: React.FC<Props> = ({ handleSetting }) => {
     (ConfigService.getReaderConfig("appSkin") as Skin) || "light"
   );
   const [app, setApp] = useState<AppVersion | null>(null);
+  const [compatApp, setCompatApp] = useState<AppVersion | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -79,6 +81,9 @@ const MePage: React.FC<Props> = ({ handleSetting }) => {
       .catch(() => alive && setOnline(false));
     getAppVersion()
       .then((info) => alive && setApp(info))
+      .catch(() => undefined);
+    getCompatAppVersion()
+      .then((info) => alive && setCompatApp(info))
       .catch(() => undefined);
     fetchMe()
       .then((res) => {
@@ -298,17 +303,13 @@ const MePage: React.FC<Props> = ({ handleSetting }) => {
         <div className="sj-me-card">
           <h3>手机 App</h3>
           <p className="sj-hint">
-            扫码入库、随身查看都在手机上更方便。安装包由服务器直接分发。
+            随身查看、扫码入库都在手机上更方便。安装包由服务器直接分发，两个版本可同时安装、互不影响。
           </p>
           <div className="sj-kv">
-            <span>最新版本</span>
+            <span>标准版（Android 8.0+）</span>
             <strong>
-              {app ? `v${app.version}${app.versionCode ? ` (${app.versionCode})` : ""}` : "—"}
+              {app ? `v${app.version}${app.versionCode ? ` (${app.versionCode})` : ""} · ${formatSize(app?.size)}` : "—"}
             </strong>
-          </div>
-          <div className="sj-kv">
-            <span>安装包大小</span>
-            <strong>{formatSize(app?.size)}</strong>
           </div>
           <div className="sj-me-actions">
             <a
@@ -317,7 +318,28 @@ const MePage: React.FC<Props> = ({ handleSetting }) => {
               target="_blank"
               rel="noreferrer"
             >
-              下载安卓安装包
+              下载标准版
+            </a>
+          </div>
+          <div className="sj-kv" style={{ marginTop: 12 }}>
+            <span>兼容版（Android 6.0+）</span>
+            <strong>
+              {compatApp
+                ? `v${compatApp.version}${compatApp.versionCode ? ` (${compatApp.versionCode})` : ""} · ${formatSize(compatApp?.size)}`
+                : "—"}
+            </strong>
+          </div>
+          <p className="sj-hint" style={{ marginTop: 4 }}>
+            老设备适用，保留登录 / 看书 / 进度同步，去掉扫码等非核心功能。
+          </p>
+          <div className="sj-me-actions">
+            <a
+              className="sj-btn"
+              href={appDownloadUrl(compatApp || undefined)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              下载兼容版
             </a>
           </div>
         </div>

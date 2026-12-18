@@ -83,6 +83,9 @@ def host_path(base_dir, env_key, rel=""):
 APK_DIR = os.environ.get("APK_DIR", os.path.join(META_DIR, "apk"))
 APK_FILENAME = "book-library-debug.apk"
 APP_VERSION_FILE = os.path.join(APK_DIR, "version.json")
+# 兼容版（Android 6+）独立通道：单独的版本文件与安装包，互不覆盖、互不提示升级
+COMPAT_APK_FILENAME = "book-library-compat.apk"
+COMPAT_VERSION_FILE = os.path.join(APK_DIR, "version-compat.json")
 os.makedirs(APK_DIR, exist_ok=True)
 DB_LOCK = threading.Lock()
 db = sqlite3.connect(DB_PATH, check_same_thread=False)
@@ -930,16 +933,18 @@ def sha256_file(path):
     return digest.hexdigest()
 
 
-def read_app_version():
-    info = {"version": "1.0.0", "versionCode": 1, "filename": APK_FILENAME, "notes": []}
+def read_app_version(version_file=None, default_filename=None):
+    version_file = version_file or APP_VERSION_FILE
+    default_filename = default_filename or APK_FILENAME
+    info = {"version": "1.0.0", "versionCode": 1, "filename": default_filename, "notes": []}
     try:
-        with open(APP_VERSION_FILE, "r", encoding="utf-8") as f:
+        with open(version_file, "r", encoding="utf-8") as f:
             data = json.load(f)
         if isinstance(data, dict):
             info.update(data)
     except Exception:
         pass
-    filename = os.path.basename(str(info.get("filename") or APK_FILENAME))
+    filename = os.path.basename(str(info.get("filename") or default_filename))
     fp = os.path.join(APK_DIR, filename)
     if os.path.isfile(fp):
         st = os.stat(fp)
@@ -2517,7 +2522,7 @@ class Handler(BaseHTTPRequestHandler):
 
         # 公开入口：健康检查、App 版本、APK 下载、封面图、OPDS
         public = (
-            path in ("/api/health", "/api/app/version", "/api")
+            path in ("/api/health", "/api/app/version", "/api/app/version-compat", "/api")
             or path.startswith("/api/covers/")
             or path in ("/download", "/")
             or path.startswith("/download/")
@@ -2545,6 +2550,8 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/app/version":
             return send_json(self, 200, read_app_version())
+        if path == "/api/app/version-compat":
+            return send_json(self, 200, read_app_version(COMPAT_VERSION_FILE, COMPAT_APK_FILENAME))
 
         if path == "/api":
             return send_json(self, 200, {
@@ -2571,7 +2578,7 @@ class Handler(BaseHTTPRequestHandler):
                     },
                 },
                 "docs": [
-                    "/api/health", "/api/stats", "/api/app/version",
+                    "/api/health", "/api/stats", "/api/app/version", "/api/app/version-compat",
                     "/api/books", "/api/books/batch/enrich", "/api/books/{id}/enrich",
                     "/api/books/find", "/api/books/import",
                     "/api/recycle", "/api/recycle/restore", "/api/recycle/purge",
@@ -2740,8 +2747,17 @@ class Handler(BaseHTTPRequestHandler):
 
         if path.startswith("/download/"):
             filename = os.path.basename(urllib.parse.unquote(path[len("/download/"):]))
-            info = read_app_version()
-            if not filename or filename != info.get("filename"):
+            # 只允许下载标准版或兼容版安装包，避免任意文件读取
+            allowed = {APK_FILENAME, COMPAT_APK_FILENAME}
+            for _vf in (APP_VERSION_FILE, COMPAT_VERSION_FILE):
+                try:
+                    with open(_vf, "r", encoding="utf-8") as _f:
+                        _d = json.load(_f)
+                    if isinstance(_d, dict) and _d.get("filename"):
+                        allowed.add(os.path.basename(str(_d["filename"])))
+                except Exception:
+                    pass
+            if not filename or filename not in allowed:
                 return send_json(self, 404, {"error": "apk not found"})
             fp = os.path.join(APK_DIR, filename)
             return self.send_file(

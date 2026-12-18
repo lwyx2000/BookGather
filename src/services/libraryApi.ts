@@ -332,6 +332,11 @@ export function getAppVersion() {
   return request<AppVersion>("/app/version");
 }
 
+/** 兼容版（Android 6+）独立更新通道，不与标准版互相提示升级 */
+export function getCompatAppVersion() {
+  return request<AppVersion>("/app/version-compat");
+}
+
 export async function uploadEbook(file: File): Promise<ServerBook> {
   const safe = file.name.replace(/[^\w.\u4e00-\u9fa5-]/g, "_");
   // 批量导入时同一毫秒内可能连着传几本，拼一段随机串避免文件名 / id 撞车
