@@ -549,5 +549,18 @@
   "Guide": "Guide",
   "Me": "Me",
   "Thanks for using BookGather, leave a comment if you encounter any problems.": "Thanks for using BookGather, leave a comment if you encounter any problems.",
-  "Paste the code of the plugin here": "Paste the code of the plugin here"
+  "Paste the code of the plugin here": "Paste the code of the plugin here",
+  "Ask AI": "Ask AI",
+  "Selected text": "Selected text",
+  "Send": "Send",
+  "Thinking...": "Thinking...",
+  "Answering...": "Answering...",
+  "Checking AI settings...": "Checking AI settings...",
+  "AI service is not enabled yet.": "AI service is not enabled yet.",
+  "Please fill in the API URL, API Key and model in Me → AI Settings and enable it first.": "Please fill in the API URL, API Key and model in Me → AI Settings and enable it first.",
+  "Ask anything about the selected text. AI will answer based on it.": "Ask anything about the selected text. AI will answer based on it.",
+  "解释这段话": "Explain this passage",
+  "总结要点": "Summarize the key points",
+  "翻译成中文": "Translate into Chinese",
+  "Type your question, Enter to send, Shift+Enter for a new line": "Type your question, Enter to send, Shift+Enter for a new line"
 }

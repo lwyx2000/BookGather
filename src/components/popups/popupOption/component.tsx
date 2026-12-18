@@ -38,6 +38,10 @@ class PopupOption extends React.Component<PopupOptionProps> {
     this.props.handleMenuMode("dict");
     this.props.handleOriginalText(getSelection() || "");
   };
+  handleAskAi = () => {
+    this.props.handleMenuMode("askAi");
+    this.props.handleOriginalText(getSelection() || "");
+  };
   handleDigest = async () => {
     if (
       ConfigService.getReaderConfig("pdfReaderMode") === "double" &&
@@ -239,6 +243,9 @@ class PopupOption extends React.Component<PopupOptionProps> {
                         break;
                       case 7:
                         this.handleSpeak();
+                        break;
+                      case 8:
+                        this.handleAskAi();
                         break;
                       default:
                         break;

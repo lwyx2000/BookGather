@@ -6,6 +6,7 @@ import PopupDict from "../popupDict";
 import { PopupBoxProps, PopupBoxStates } from "./interface";
 import { getIframeDoc } from "../../../utils/reader/docUtil";
 import PopupAssist from "../popupAssist";
+import PopupAskAi from "../popupAskAi";
 
 class PopupBox extends React.Component<PopupBoxProps, PopupBoxStates> {
   highlighter: any;
@@ -42,7 +43,10 @@ class PopupBox extends React.Component<PopupBoxProps, PopupBoxStates> {
     return (
       <>
         <div
-          className="popup-box-container"
+          className={
+            "popup-box-container" +
+            (this.props.menuMode === "askAi" ? " popup-askai-box" : "")
+          }
           style={{ marginLeft: this.props.isNavLocked ? 150 : 0 }}
         >
           {this.props.menuMode === "note" ? (
@@ -53,6 +57,8 @@ class PopupBox extends React.Component<PopupBoxProps, PopupBoxStates> {
             <PopupDict {...PopupProps} />
           ) : this.props.menuMode === "assistant" ? (
             <PopupAssist {...PopupProps} />
+          ) : this.props.menuMode === "askAi" ? (
+            <PopupAskAi {...PopupProps} />
           ) : null}
           <span
             className="icon-close popup-close"

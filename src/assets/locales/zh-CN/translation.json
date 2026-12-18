@@ -592,5 +592,18 @@
   "Guide": "使用说明",
   "Me": "我的",
   "Thanks for using BookGather, leave a comment if you encounter any problems.": "感谢使用 BookGather，如遇问题欢迎留言。",
-  "Paste the code of the plugin here": "在此粘贴插件代码"
+  "Paste the code of the plugin here": "在此粘贴插件代码",
+  "Ask AI": "问 AI",
+  "Selected text": "选中内容",
+  "Send": "发送",
+  "Thinking...": "思考中…",
+  "Answering...": "回答中…",
+  "Checking AI settings...": "正在检查 AI 配置…",
+  "AI service is not enabled yet.": "AI 服务还没有启用。",
+  "Please fill in the API URL, API Key and model in Me → AI Settings and enable it first.": "请先在「我的 → AI 配置」里填写接口地址、API Key 和模型，并勾选启用。",
+  "Ask anything about the selected text. AI will answer based on it.": "针对选中的内容提问，AI 会结合原文回答。",
+  "解释这段话": "解释这段话",
+  "总结要点": "总结要点",
+  "翻译成中文": "翻译成中文",
+  "Type your question, Enter to send, Shift+Enter for a new line": "输入你的问题，Enter 发送，Shift+Enter 换行"
 }

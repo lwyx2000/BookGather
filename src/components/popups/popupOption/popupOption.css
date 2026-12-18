@@ -14,7 +14,8 @@
 .browser-option,
 .dict-option,
 .wikipedia-option,
-.copy-option {
+.copy-option,
+.ask-ai-option {
   height: 42px;
   width: 42px;
   font-size: 14px !important;
@@ -40,7 +41,8 @@
 .browser-option:hover,
 .dict-option:hover,
 .wikipedia-option:hover,
-.copy-option:hover {
+.copy-option:hover,
+.ask-ai-option:hover {
   border-radius: 5px;
 }
 
@@ -54,7 +56,8 @@
 .bing-icon,
 .copy-icon,
 .wikipedia-icon,
-.digest-icon {
+.digest-icon,
+.ask-ai-icon {
   line-height: 45px !important;
   font-size: 27px;
 }
@@ -95,4 +98,8 @@
 }
 .bing-icon {
   color: rgb(252, 204, 136);
+}
+.ask-ai-icon {
+  color: #9d5327;
+  font-size: 25px;
 }
