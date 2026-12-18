@@ -10,7 +10,6 @@ import { Trans } from "react-i18next";
 import {
   handleContextMenu,
   openExternalUrl,
-  WEBSITE_URL,
 } from "../../../utils/common";
 import toast from "react-hot-toast";
 import DatabaseService from "../../../utils/storage/databaseService";
@@ -128,11 +127,9 @@ class PopupDict extends React.Component<PopupDictProps, PopupDictState> {
           },
           () => {
             let moreElement = document.querySelector(".dict-learn-more");
-            if (moreElement) {
+            if (moreElement && window.learnMoreUrl) {
               moreElement.addEventListener("click", () => {
-                openExternalUrl(
-                  window.learnMoreUrl || "https://www.koodoreader.com"
-                );
+                openExternalUrl(window.learnMoreUrl);
               });
             }
           }
@@ -268,7 +265,7 @@ class PopupDict extends React.Component<PopupDictProps, PopupDictState> {
               <textarea
                 name="url"
                 placeholder={this.props.t(
-                  "Paste the code of the plugin here, check out document to learn how to get more plugins"
+                  "Paste the code of the plugin here"
                 )}
                 id="trans-add-content-box"
                 className="trans-add-content-box"
@@ -277,22 +274,6 @@ class PopupDict extends React.Component<PopupDictProps, PopupDictState> {
                 }}
               />
               <div className="trans-add-button-container">
-                <div
-                  className="trans-add-cancel"
-                  style={{ color: "#2084e8" }}
-                  onClick={() => {
-                    if (
-                      ConfigService.getReaderConfig("lang") &&
-                      ConfigService.getReaderConfig("lang").startsWith("zh")
-                    ) {
-                      openExternalUrl(WEBSITE_URL + "/zh/plugin");
-                    } else {
-                      openExternalUrl(WEBSITE_URL + "/en/plugin");
-                    }
-                  }}
-                >
-                  <Trans>Document</Trans>
-                </div>
                 <div
                   className="trans-add-cancel"
                   onClick={() => {

@@ -590,5 +590,7 @@
   "Summary": "汇总",
   "Kindle": "Kindle 阅读",
   "Guide": "使用说明",
-  "Me": "我的"
+  "Me": "我的",
+  "Thanks for using BookGather, leave a comment if you encounter any problems.": "感谢使用 BookGather，如遇问题欢迎留言。",
+  "Paste the code of the plugin here": "在此粘贴插件代码"
 }

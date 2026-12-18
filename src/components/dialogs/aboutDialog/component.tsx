@@ -2,7 +2,7 @@ import React from "react";
 import { Trans } from "react-i18next";
 import { AboutDialogProps, AboutDialogState } from "./interface";
 const isElectron = false;
-import { openExternalUrl, WEBSITE_URL } from "../../../utils/common";
+import { openExternalUrl } from "../../../utils/common";
 import toast from "react-hot-toast";
 import {
   exportBooks,
@@ -12,7 +12,6 @@ import {
 } from "../../../utils/file/export";
 import "./aboutDialog.css";
 import DatabaseService from "../../../utils/storage/databaseService";
-import { ConfigService } from "../../../assets/lib/kookit-extra-browser.min";
 
 declare var window: any;
 class AboutDialog extends React.Component<AboutDialogProps, AboutDialogState> {
@@ -51,70 +50,7 @@ class AboutDialog extends React.Component<AboutDialogProps, AboutDialogState> {
               <Trans>Setting</Trans>
             </li>
 
-            <li
-              className="sort-by-category-list"
-              onClick={() => {
-                if (
-                  ConfigService.getReaderConfig("lang") &&
-                  ConfigService.getReaderConfig("lang").startsWith("zh")
-                ) {
-                  this.handleJump(WEBSITE_URL + "/zh/document");
-                } else {
-                  this.handleJump(WEBSITE_URL + "/en/document");
-                }
-              }}
-            >
-              <Trans>Document</Trans>
-            </li>
-            <li
-              className="sort-by-category-list"
-              onClick={async () => {
-                if (
-                  ConfigService.getReaderConfig("lang") &&
-                  ConfigService.getReaderConfig("lang").startsWith("zh")
-                ) {
-                  openExternalUrl(WEBSITE_URL + "/zh/support");
-                } else {
-                  openExternalUrl(WEBSITE_URL + "/en/support");
-                }
-              }}
-            >
-              <Trans>Feedback</Trans>
-            </li>
 
-            <li
-              className="sort-by-category-list"
-              onClick={() => {
-                if (
-                  ConfigService.getReaderConfig("lang") &&
-                  ConfigService.getReaderConfig("lang").startsWith("zh")
-                ) {
-                  this.handleJump(WEBSITE_URL + "/zh/roadmap");
-                } else {
-                  this.handleJump(WEBSITE_URL + "/en/roadmap");
-                }
-              }}
-            >
-              <Trans>Roadmap</Trans>
-            </li>
-            <li
-              className="sort-by-category-list"
-              onClick={() => {
-                this.handleJump(WEBSITE_URL);
-              }}
-            >
-              <Trans>Our website</Trans>
-            </li>
-            <li
-              className="sort-by-category-list"
-              onClick={() => {
-                this.handleJump(
-                  "https://github.com/lwyx2000/BookGather#translation"
-                );
-              }}
-            >
-              <Trans>Translation</Trans>
-            </li>
             <li
               className="sort-by-category-list"
               onClick={() => {
@@ -134,17 +70,6 @@ class AboutDialog extends React.Component<AboutDialogProps, AboutDialogState> {
                 }}
               >
                 <Trans>Open console</Trans>
-              </li>
-            )}
-            {this.props.isNewWarning && (
-              <li
-                className="sort-by-category-list"
-                onClick={() => {
-                  this.handleJump(WEBSITE_URL);
-                }}
-                style={{ color: "rgb(35, 170, 242)" }}
-              >
-                <Trans>New version</Trans>
               </li>
             )}
             <li

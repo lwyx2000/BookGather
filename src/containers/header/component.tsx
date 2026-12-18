@@ -3,11 +3,7 @@ import "./header.css";
 import SearchBox from "../../components/searchBox";
 import ImportLocal from "../../components/importLocal";
 import { HeaderProps, HeaderState } from "./interface";
-import {
-  ConfigService,
-  TokenService,
-} from "../../assets/lib/kookit-extra-browser.min";
-import UpdateInfo from "../../components/dialogs/updateDialog";
+import { ConfigService } from "../../assets/lib/kookit-extra-browser.min";
 import { restoreFromConfigJson } from "../../utils/file/restore";
 import { backupToConfigJson } from "../../utils/file/backup";
 import { isElectron } from "react-device-detect";
@@ -22,12 +18,7 @@ import ConfigUtil from "../../utils/file/configUtil";
 import DatabaseService from "../../utils/storage/databaseService";
 import CoverUtil from "../../utils/file/coverUtil";
 import BookUtil from "../../utils/file/bookUtil";
-import {
-  addChatBox,
-  getChatLocale,
-  getStorageLocation,
-  removeChatBox,
-} from "../../utils/common";
+import { getStorageLocation } from "../../utils/common";
 
 
 
@@ -94,32 +85,6 @@ class Header extends React.Component<HeaderProps, HeaderState> {
       this.props.handleFetchNotes();
       this.props.handleFetchBookmarks();
     });
-  }
-  async UNSAFE_componentWillReceiveProps(
-    nextProps: Readonly<HeaderProps>,
-    _nextContext: any
-  ) {
-    if (nextProps.isAuthed && nextProps.isAuthed !== this.props.isAuthed) {
-      if (isElectron) {
-        window.require("electron").ipcRenderer.invoke("new-chat", {
-          url: "https://dl.koodoreader.com/chat.html",
-          locale: getChatLocale(),
-        });
-      } else {
-        addChatBox();
-      }
-
-    }
-    if (!nextProps.isAuthed && nextProps.isAuthed !== this.props.isAuthed) {
-      if (isElectron) {
-        window.require("electron").ipcRenderer.invoke("exit-chat", {
-          url: "https://dl.koodoreader.com/chat.html",
-          locale: getChatLocale(),
-        });
-      } else {
-        removeChatBox();
-      }
-    }
   }
   handleFinishUpgrade = () => {
     setTimeout(() => {
@@ -295,7 +260,6 @@ class Header extends React.Component<HeaderProps, HeaderState> {
             handleDrag: this.props.handleDrag,
           }}
         />
-        <UpdateInfo />
       </div>
     );
   }

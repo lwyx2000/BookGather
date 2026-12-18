@@ -8,13 +8,11 @@ import {
   getAllVoices,
   handleContextMenu,
   sleep,
-  WEBSITE_URL,
 } from "../../utils/common";
 const isElectron = false;
 import toast from "react-hot-toast";
 import TTSUtil from "../../utils/reader/ttsUtil";
 import "./textToSpeech.css";
-import { openExternalUrl } from "../../utils/common";
 import DatabaseService from "../../utils/storage/databaseService";
 
 class TextToSpeech extends React.Component<
@@ -441,22 +439,6 @@ class TextToSpeech extends React.Component<
                     }}
                   >
                     <Trans>Cancel</Trans>
-                  </div>
-                  <div
-                    className="voice-add-cancel"
-                    style={{ marginRight: "10px" }}
-                    onClick={() => {
-                      if (
-                        ConfigService.getReaderConfig("lang") &&
-                        ConfigService.getReaderConfig("lang").startsWith("zh")
-                      ) {
-                        openExternalUrl(WEBSITE_URL + "/zh/plugin");
-                      } else {
-                        openExternalUrl(WEBSITE_URL + "/en/plugin");
-                      }
-                    }}
-                  >
-                    <Trans>Document</Trans>
                   </div>
                 </div>
               </div>

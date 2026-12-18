@@ -7,8 +7,6 @@ import toast from "react-hot-toast";
 import {
   checkPlugin,
   handleContextMenu,
-  openExternalUrl,
-  WEBSITE_URL,
 } from "../../../utils/common";
 import { getStorageLocation } from "../../../utils/common";
 import DatabaseService from "../../../utils/storage/databaseService";
@@ -138,22 +136,6 @@ class SettingDialog extends React.Component<
                     }}
                   >
                     <Trans>Cancel</Trans>
-                  </div>
-                  <div
-                    className="voice-add-cancel"
-                    style={{ marginRight: "10px" }}
-                    onClick={() => {
-                      if (
-                        ConfigService.getReaderConfig("lang") &&
-                        ConfigService.getReaderConfig("lang").startsWith("zh")
-                      ) {
-                        openExternalUrl(WEBSITE_URL + "/zh/plugin");
-                      } else {
-                        openExternalUrl(WEBSITE_URL + "/en/plugin");
-                      }
-                    }}
-                  >
-                    <Trans>Document</Trans>
                   </div>
                 </div>
               </div>

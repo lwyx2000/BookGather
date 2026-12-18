@@ -1,6 +1,5 @@
 import React from "react";
 import "./backupDialog.css";
-import { driveList } from "../../../constants/driveList";
 import { backup } from "../../../utils/file/backup";
 import { restore } from "../../../utils/file/restore";
 import { Trans } from "react-i18next";
@@ -11,7 +10,6 @@ import packageInfo from "../../../../package.json";
 import _ from "underscore";
 import toast from "react-hot-toast";
 const isElectron = false;
-import { TokenService } from "../../../assets/lib/kookit-extra-browser.min";
 import { checkStableUpdate } from "../../../utils/request/common";
 import DatabaseService from "../../../utils/storage/databaseService";
 
@@ -59,24 +57,7 @@ class BackupDialog extends React.Component<
     toast(this.props.t(message));
   };
   handleBackup = async () => {
-    let name = this.state.currentDrive;
-    if (name === "local") {
-      let result = await backup(name);
-      if (result) {
-        this.handleFinish();
-      } else {
-        this.showMessage("Upload failed, check your connection");
-      }
-      return;
-    }
-
-    if (!(await TokenService.getToken(name + "_token")) && name !== "local") {
-      this.props.handleTokenDialog(true);
-      return;
-    }
-    this.showMessage("Uploading, please wait");
-    this.props.handleLoadingDialog(true);
-    let result = await backup(name);
+    let result = await backup("local");
     if (result) {
       this.handleFinish();
     } else {
@@ -84,52 +65,13 @@ class BackupDialog extends React.Component<
     }
   };
   handleRestore = async () => {
-    let name = this.state.currentDrive;
-    if (name === "local") {
-      let result = await restore(name);
-      if (result) {
-        this.handleFinish();
-      } else {
-        this.showMessage("Download failed,network problem or no backup");
-        this.props.handleLoadingDialog(false);
-      }
-      return;
-    }
-
-    if (!(await TokenService.getToken(name + "_token"))) {
-      this.props.handleTokenDialog(true);
-      return;
-    }
-    this.props.handleLoadingDialog(true);
-    this.showMessage("Downloading, please wait");
-
-    let result = await restore(name);
+    let result = await restore("local");
     if (result) {
       this.handleFinish();
     } else {
       this.showMessage("Download failed,network problem or no backup");
       this.props.handleLoadingDialog(false);
     }
-  };
-  handleSelectSource = (event: any) => {
-    if (
-      !driveList
-        .find((item) => item.value === event.target.value)
-        ?.support.includes("browser") &&
-      !isElectron
-    ) {
-      toast(
-        this.props.t(
-          "BookGather's web version are limited by the browser, for more powerful features, please download the desktop version."
-        )
-      );
-      return;
-    }
-    if (event.target.value === "add") {
-      toast(this.props.t("Please add data source in the setting"));
-      return;
-    }
-    this.setState({ currentDrive: event.target.value });
   };
   render() {
     return (
@@ -149,28 +91,8 @@ class BackupDialog extends React.Component<
                 <select
                   name=""
                   className="backup-source-dropdown"
-                  onChange={this.handleSelectSource}
                 >
-                  {[
-                    { label: "Local", value: "local", isPro: false },
-                    ...driveList,
-                    { label: "Add data source", value: "add", isPro: false },
-                  ]
-                    .filter(
-                      (item) =>
-                        this.props.dataSourceList.includes(item.value) ||
-                        item.value === "local" ||
-                        item.value === "add"
-                    )
-                    .map((item) => (
-                      <option
-                        value={item.value}
-                        key={item.value}
-                        className="lang-setting-option"
-                      >
-                        {this.props.t(item.label)}
-                      </option>
-                    ))}
+                  {<option value="local" className="lang-setting-option">{this.props.t("Local")}</option>}
                 </select>
               </div>
             </div>
@@ -196,28 +118,8 @@ class BackupDialog extends React.Component<
                 <select
                   name=""
                   className="backup-source-dropdown"
-                  onChange={this.handleSelectSource}
                 >
-                  {[
-                    { label: "Local", value: "local", isPro: false },
-                    ...driveList,
-                    { label: "Add data source", value: "add", isPro: false },
-                  ]
-                    .filter(
-                      (item) =>
-                        this.props.dataSourceList.includes(item.value) ||
-                        item.value === "local" ||
-                        item.value === "add"
-                    )
-                    .map((item) => (
-                      <option
-                        value={item.value}
-                        key={item.value}
-                        className="lang-setting-option"
-                      >
-                        {this.props.t(item.label)}
-                      </option>
-                    ))}
+                  {<option value="local" className="lang-setting-option">{this.props.t("Local")}</option>}
                 </select>
               </div>
             </div>

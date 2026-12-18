@@ -9,7 +9,6 @@ import {
   getDefaultTransTarget,
   handleContextMenu,
   openExternalUrl,
-  WEBSITE_URL,
 } from "../../../utils/common";
 import DatabaseService from "../../../utils/storage/databaseService";
 import { checkPlugin } from "../../../utils/common";
@@ -208,7 +207,7 @@ class PopupTrans extends React.Component<PopupTransProps, PopupTransState> {
               <textarea
                 name="url"
                 placeholder={this.props.t(
-                  "Paste the code of the plugin here, check out document to learn how to get more plugins"
+                  "Paste the code of the plugin here"
                 )}
                 id="trans-add-content-box"
                 className="trans-add-content-box"
@@ -217,22 +216,6 @@ class PopupTrans extends React.Component<PopupTransProps, PopupTransState> {
                 }}
               />
               <div className="trans-add-button-container">
-                <div
-                  className="trans-add-cancel"
-                  style={{ color: "#f16464" }}
-                  onClick={() => {
-                    if (
-                      ConfigService.getReaderConfig("lang") &&
-                      ConfigService.getReaderConfig("lang").startsWith("zh")
-                    ) {
-                      openExternalUrl(WEBSITE_URL + "/zh/plugin");
-                    } else {
-                      openExternalUrl(WEBSITE_URL + "/en/plugin");
-                    }
-                  }}
-                >
-                  <Trans>Document</Trans>
-                </div>
                 <div
                   className="trans-add-cancel"
                   onClick={() => {

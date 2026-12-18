@@ -10,7 +10,6 @@ import Book from "../models/Book";
 import BookUtil from "./file/bookUtil";
 import * as Kookit from "../assets/lib/kookit.min";
 import DatabaseService from "./storage/databaseService";
-import packageJson from "../../package.json";
 declare var window: any;
 export const calculateFileMD5 = (file: File): Promise<string> => {
   return new Promise((resolve, reject) => {
@@ -233,50 +232,6 @@ export function removeSearchParams() {
   const url = new URL(window.location.href.split("?")[0]);
   window.history.replaceState({}, document.title, url.toString());
 }
-export const getChatLocale = () => {
-  if (navigator.language.startsWith("zh")) {
-    return "zh_CN";
-  } else {
-    return "en";
-  }
-};
-export function addChatBox() {
-  const scriptContent = `
-    (function (d, t) {
-      var BASE_URL = "https://app.chatwoot.com";
-      var g = d.createElement(t),
-        s = d.getElementsByTagName(t)[0];
-      g.src = BASE_URL + "/packs/js/sdk.js";
-      g.defer = true;
-      g.async = true;
-      s.parentNode.insertBefore(g, s);
-      g.onload = function () {
-        window.chatwootSDK.run({
-          websiteToken: "svaD5wxfU5UY1r5ZzpMtLqv2",
-          baseUrl: BASE_URL,
-        });
-        window.addEventListener('chatwoot:ready', function() {
-          window.$chatwoot.setLocale('${getChatLocale()}');
-          window.$chatwoot.setCustomAttributes({
-            version: '${packageJson.version}',
-            client: 'web',
-          });
-        });
-      };
-    })(document, "script");
-  `;
-
-  const scriptElement = document.createElement("script");
-  scriptElement.type = "text/javascript";
-  scriptElement.text = scriptContent;
-  document.head.appendChild(scriptElement);
-}
-export function removeChatBox() {
-  const scriptElement = document.querySelector("script[src*='chatwoot']");
-  if (scriptElement) {
-    scriptElement.remove();
-  }
-}
 export const preCacheAllBooks = async (bookList: Book[]) => {
   for (let index = 0; index < bookList.length; index++) {
     const selectedBook = bookList[index];
@@ -416,7 +371,6 @@ export const getDefaultTransTarget = (langList) => {
   let langTarget = langKeys.find((key) => key.includes(langMap2[lang]));
   return langMap[langTarget || "English"];
 };
-export const WEBSITE_URL = "https://koodoreader.com";
 export const formatTimestamp = (timestamp) => {
   if (!timestamp) return "";
 

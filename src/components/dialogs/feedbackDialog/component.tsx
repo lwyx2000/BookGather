@@ -4,7 +4,6 @@ import { FeedbackDialogProps, FeedbackDialogState } from "./interface";
 import toast from "react-hot-toast";
 import "./feedbackDialog.css";
 import packageInfo from "../../../../package.json";
-import { openExternalUrl, WEBSITE_URL } from "../../../utils/common";
 import JSZip from "jszip";
 import {
   checkDeveloperUpdate,
@@ -12,7 +11,6 @@ import {
   sendFeedback,
   uploadFile,
 } from "../../../utils/request/common";
-import { ConfigService } from "../../../assets/lib/kookit-extra-browser.min";
 declare var window: any;
 class FeedbackDialog extends Component<
   FeedbackDialogProps,
@@ -108,11 +106,7 @@ class FeedbackDialog extends Component<
       id: "sending-id",
     });
     this.props.handleFeedbackDialog(false);
-  };
-  handleJump = (url: string) => {
-    openExternalUrl(url);
-  };
-  getFileName(url: string) {
+  };  getFileName(url: string) {
     var regex = /([^?]+)(?=\?|$)/;
     var match = url.match(regex);
 
@@ -131,26 +125,9 @@ class FeedbackDialog extends Component<
           </div>
           <div className="feedback-dialog-info-text">
             <Trans>
-              Thanks for using the developer version, leave a comment if you
-              encounter any problems. Note that we can't reply to you from here.
-              For faster and better support, please visit
+              Thanks for using BookGather, leave a comment if you encounter any
+              problems.
             </Trans>
-            &nbsp;
-            <span
-              onClick={() => {
-                if (
-                  ConfigService.getReaderConfig("lang") &&
-                  ConfigService.getReaderConfig("lang").startsWith("zh")
-                ) {
-                  openExternalUrl(WEBSITE_URL + "/zh/support");
-                } else {
-                  openExternalUrl(WEBSITE_URL + "/en/support");
-                }
-              }}
-              style={{ color: "rgb(35, 170, 242)", cursor: "pointer" }}
-            >
-              <Trans>Our website</Trans>
-            </span>
           </div>
 
           {packageInfo.version.localeCompare(this.state.developerVersion) <
@@ -163,15 +140,6 @@ class FeedbackDialog extends Component<
                 You're not using the latest version of BookGather. Please
                 update first
               </Trans>
-              &nbsp;
-              <span
-                onClick={() => {
-                  this.handleJump(`https://dl.koodoreader.com/latest.html`);
-                }}
-                style={{ color: "rgb(35, 170, 242)", cursor: "pointer" }}
-              >
-                <Trans>Download</Trans>
-              </span>
             </div>
           )}
 

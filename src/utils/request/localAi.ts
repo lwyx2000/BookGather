@@ -1,5 +1,5 @@
 // Local OpenAI-compatible AI provider (configured in Settings → Plugins).
-// When enabled, AI dictionary / translation / assistant use this instead of koodoreader.com.
+// When enabled, AI dictionary / translation / assistant all go through the local OpenAI-compatible endpoint.
 import axios from "axios";
 
 const BASE = ""; // same origin; nginx proxies /api to the node backend
