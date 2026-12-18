@@ -2,7 +2,7 @@
 
 Design goals (from the book-library requirements):
   * Support BOTH text PDFs and scanned/image PDFs.
-  * Produce a normal, standard EPUB (openable by Koodo / any reader).
+  * Produce a normal, standard EPUB (openable by BookGather / any reader).
   * PREVIEW ONLY: convert a small page window (default pages 10-13).
   * NEVER delete or modify the original PDF.
 

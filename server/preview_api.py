@@ -34,7 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import pdf_convert  # noqa: E402
 
-# 宿主机真实书库目录（koodo-server / 8102 挂载的同一份）
+# 宿主机真实书库目录（bookgather-server / 8102 挂载的同一份）
 DATA_DIR = os.environ.get("PREVIEW_DATA_DIR", "/mnt/mydatac/ebook")
 META_DIR = os.environ.get("PREVIEW_META_DIR", "/mnt/mydatac/book-library-meta")
 RECORD_PATH = os.path.join(META_DIR, "pdf_previews.json")
