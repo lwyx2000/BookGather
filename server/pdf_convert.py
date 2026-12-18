@@ -238,11 +238,14 @@ def _write_epub(out_path, chapters, src_title):
 
 
 def convert(src_path, dest_dir, force=False, start=DEFAULT_START, pages=DEFAULT_PAGES,
-            preview=True, embed_images=True):
+            preview=True, embed_images=True, progress=None):
     """Convert a PDF into a preview EPUB.
 
     Returns dict: ok, epub_filename, epub_path, mode(text|ocr|mixed),
     pages_done, text_pages, image_pages, size, error. Original PDF untouched.
+
+    progress: optional callable(done, total, page_no) invoked after each page
+              (used by the background queue to report per-page progress).
     """
     if not _HAS_FITZ:
         return {"ok": False, "error": "PyMuPDF not installed: " + _FITZ_ERR}
@@ -266,7 +269,8 @@ def convert(src_path, dest_dir, force=False, start=DEFAULT_START, pages=DEFAULT_
         src_title = os.path.splitext(os.path.basename(src_path))[0]
         chapters = []
         text_pages = image_pages = 0
-        for pno in range(s - 1, e):          # fitz is 0-based
+        total_planned = e - s + 1
+        for _idx, pno in enumerate(range(s - 1, e), 1):          # fitz is 0-based
             page = doc[pno]
             raw = page.get_text("text") or ""
             txt = _clean_text(raw)
@@ -292,6 +296,11 @@ def convert(src_path, dest_dir, force=False, start=DEFAULT_START, pages=DEFAULT_
                 else:
                     chapters.append((_text_to_xhtml(ocr or "（图片页，无可识别文字）", page_title), []))
                 image_pages += 1
+            if progress is not None:
+                try:
+                    progress(_idx, total_planned, pno + 1)
+                except Exception:
+                    pass
         doc.close()
         if not chapters:
             return {"ok": False, "error": "no pages converted"}

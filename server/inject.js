@@ -57,10 +57,8 @@
       gen.title = "把第 10-13 页转成可阅读的 EPUB 预览，原 PDF 保留不动";
       gen.onclick = function (ev) {
         ev.stopPropagation();
+        if (gen.disabled) return;
         gen.disabled = true;
-        var old = gen.textContent;
-        gen.textContent = "正在生成…";
-        toast("正在生成「" + fn + "」的预览（10-13 页），图片型会做 OCR，约需十几秒…");
         fetch(API + "/api/preview/generate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -69,17 +67,18 @@
           .then(function (r) { return r.json(); })
           .then(function (d) {
             gen.disabled = false;
-            gen.textContent = old;
             if (d.ok) {
-              toast("生成成功：" + d.epub_filename + "（" + (d.mode || "") + "，" +
-                (d.pages_done || 0) + " 页）。在书房书单里可找到它，直接打开阅读。");
+              var ahead = Number(d.ahead || 0);
+              var msg = d.dedup
+                ? "这本书已经在转换队列里了"
+                : "已开始后台转换" + (ahead > 0 ? "（前面还有 " + ahead + " 本，串行处理）" : "（马上开始）");
+              toast(msg + "，可在「转换记录」查看进度；转完后会出现在书房书单里。");
             } else {
-              toast("生成失败：" + (d.error || "未知错误"), true);
+              toast("无法开始：" + (d.error || "未知错误"), true);
             }
           })
           .catch(function (e) {
             gen.disabled = false;
-            gen.textContent = old;
             toast("请求失败：" + e + "（预览服务未启动？）", true);
           });
       };
