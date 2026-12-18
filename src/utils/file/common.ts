@@ -45,7 +45,7 @@ export const changePath = async (newPath: string) => {
   }
 };
 export const changeLibrary = async (newPath: string) => {
-  if (!isKoodoLibrary(newPath)) {
+  if (!isBookGatherLibrary(newPath)) {
     toast.error(i18n.t("Please select a valid library"));
     return false;
   }
@@ -67,7 +67,7 @@ const isFolderContainsFile = (folderPath: string) => {
   const files = fs.readdirSync(folderPath);
   return files.length > 0;
 };
-const isKoodoLibrary = (folderPath: string) => {
+const isBookGatherLibrary = (folderPath: string) => {
   const fs = window.require("fs");
   if (!fs.existsSync(folderPath)) {
     return false;

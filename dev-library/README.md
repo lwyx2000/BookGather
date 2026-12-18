@@ -13,7 +13,7 @@ ebooks/               对应的电子书文件，服务端 DATA_DIR 指向这里
 启动本地书库（端口 8104，和 `.tmp/serve.py` 的反代目标一致）：
 
 ```bash
-cd D:/htmlspace/koodo-reader
+cd D:/htmlspace/bookgather
 DATA_DIR=ebooks META_DIR=dev-library/meta PORT=8104 python server/server.py
 ```
 

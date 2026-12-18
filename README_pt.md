@@ -1,6 +1,6 @@
 <div align="left">
 
-[简体中文](https://github.com/koodo-reader/koodo-reader/blob/master/README_cn.md) | [हिंदी](https://github.com/koodo-reader/koodo-reader/blob/master/README_hi.md) | Português | [English](https://github.com/koodo-reader/koodo-reader/blob/master/README.md) | [Indonesian](https://github.com/koodo-reader/koodo-reader/blob/master/README_id.md)
+[简体中文](https://github.com/lwyx2000/BookGather/blob/master/README_cn.md) | [हिंदी](https://github.com/lwyx2000/BookGather/blob/master/README_hi.md) | Português | [English](https://github.com/lwyx2000/BookGather/blob/master/README.md) | [Indonesian](https://github.com/lwyx2000/BookGather/blob/master/README_id.md)
 
 </div>
 
@@ -9,7 +9,7 @@
 </div>
 
 <h1 align="center">
-  Koodo Reader
+  BookGather
 </h1>
 
 <h3 align="center">
@@ -59,25 +59,25 @@
 
 - Versão para computador:
   - Versão estável (Recomendada): [Baixar](https://koodoreader.com/en)
-  - Versão do desenvolvedor: [Baixar](https://github.com/koodo-reader/koodo-reader/releases/latest) ( Com novos recursos e correção de bugs, mas podendo ainda conter alguns problemas desconhecidos)
+  - Versão do desenvolvedor: [Baixar](https://github.com/lwyx2000/BookGather/releases/latest) ( Com novos recursos e correção de bugs, mas podendo ainda conter alguns problemas desconhecidos)
 - Versão para Web：[Pré-visualizar](https://web.koodoreader.com)
 - Instalar com o Scoop:
 
 ```shell
 scoop bucket add extras
-scoop install extras/koodo-reader
+scoop install extras/bookgather
 ```
 
 - Instalar com o Homebrew:
 
 ```shell
-brew install --cask koodo-reader
+brew install --cask bookgather
 ```
 
 - Instalar com o Docker:
 
 ```bash
-docker run -d -p 80:80 --name koodo-reader ghcr.io/koodo-reader/koodo-reader:master
+docker run -d -p 80:80 --name bookgather ghcr.io/bookgather/bookgather:master
 ```
 
 ## Capturas de tela
@@ -130,7 +130,7 @@ Certifique-se de ter instalado yarn e git, a versão.
 1. Baixe o repositório
 
    ```
-   git clone https://github.com/koodo-reader/koodo-reader.git
+   git clone https://github.com/lwyx2000/BookGather.git
    ```
 
 2. Entre no modo desktop

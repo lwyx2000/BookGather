@@ -30,7 +30,7 @@ export const exportBooks = async (books: Book[]) => {
 
   saveAs(
     await zipFilesToBlob(booksBuffers, bookNames),
-    "KoodoReader-Book-" +
+    "BookGather-Book-" +
       `${year}-${month <= 9 ? "0" + month : month}-${
         day <= 9 ? "0" + day : day
       }.zip`
@@ -57,7 +57,7 @@ export const exportNotes = (notes: Note[], books: Book[]) => {
   });
   saveAs(
     new Blob([convertArrayToCSV(data)], { type: "text/csv,charset=UTF-8" }),
-    "KoodoReader-Note-" +
+    "BookGather-Note-" +
       `${year}-${month <= 9 ? "0" + month : month}-${
         day <= 9 ? "0" + day : day
       }.csv`
@@ -86,7 +86,7 @@ export const exportHighlights = (highlights: Note[], books: Book[]) => {
   });
   saveAs(
     new Blob([convertArrayToCSV(data)], { type: "text/csv,charset=UTF-8" }),
-    "KoodoReader-Highlight-" +
+    "BookGather-Highlight-" +
       `${year}-${month <= 9 ? "0" + month : month}-${
         day <= 9 ? "0" + day : day
       }.csv`
@@ -111,7 +111,7 @@ export const exportDictionaryHistory = (
 
   saveAs(
     new Blob([convertArrayToCSV(data)], { type: "text/csv,charset=UTF-8" }),
-    "KoodoReader-Dictionary-History-" +
+    "BookGather-Dictionary-History-" +
       `${year}-${month <= 9 ? "0" + month : month}-${
         day <= 9 ? "0" + day : day
       }.csv`

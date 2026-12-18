@@ -1,12 +1,12 @@
 #!/bin/bash
 
 # GitHub repo details
-USER="koodo-reader"
-REPO="koodo-reader"
+USER="bookgather"
+REPO="bookgather"
 
 
 # Backblaze details
-BUCKET="koodo-reader"
+BUCKET="bookgather"
 R2_ACCOUNT_ID=$1
 R2_APPLICATION_KEY=$2
 R2_ENDPOINT=$3
@@ -93,7 +93,7 @@ cat <<EOF > $html_file
     </style>
 </head>
 <body>
-<h2>Koodo Reader Release</h2>
+<h2>BookGather Release</h2>
 <div class="table-container">
     <table>
         <tr>

@@ -1,4 +1,4 @@
-# Koodo Reader Web版本部署指南
+# BookGather Web版本部署指南
 
 ## 线上地址与发布流程（现行）
 
@@ -13,14 +13,14 @@
 
 - 电子书文件：`/mnt/mydatac/ebook` → 容器 `/data`、`/data/ebook`
 - 书目库与封面：`/mnt/mydatac/book-library-meta` → `library.db` + `covers/`
-- APK 与版本：`/mnt/mydatac/book-library-apk` → `koodo-web` 只读挂载到 `/usr/share/nginx/html/apk`
+- APK 与版本：`/mnt/mydatac/book-library-apk` → `bookgather-web` 只读挂载到 `/usr/share/nginx/html/apk`
 
 发布 Web：
 
 ```bash
 npm run build                     # 生成 build/
-# 同步 build/ + nginx.conf + docker-compose.yml 到 /home/sos/apps/koodo-reader-src
-ssh sos@192.168.3.53 'cd /home/sos/apps/koodo-reader-src && docker compose up -d --build --no-deps koodo-web'
+# 同步 build/ + nginx.conf + docker-compose.yml 到 /home/sos/apps/bookgather-src
+ssh sos@192.168.3.53 'cd /home/sos/apps/bookgather-src && docker compose up -d --build --no-deps bookgather-web'
 ```
 
 发布 APK（APK 不进 git，编译后推送到宿主机目录）：
@@ -35,7 +35,7 @@ Jenkins（`:8082`）的 `Jenkinsfile` 会在带 Android SDK 的节点上自动�
 
 ## 修改内容总结
 
-我们已经对Koodo Reader进行了以下修改，使其能够作为Web服务运行：
+我们已经对BookGather进行了以下修改，使其能够作为Web服务运行：
 
 1. **服务器端修改**:
    - 添加了dotenv支持，用于配置环境变量
@@ -99,14 +99,14 @@ npm run dev
 
 ```bash
 npm install -g pm2
-pm2 start index.js --name koodo-reader
+pm2 start index.js --name bookgather
 ```
 
 或者使用Docker:
 
 ```bash
-docker build -t koodo-reader .
-docker run -p 3001:3001 -v /path/to/uploads:/app/uploads -e MAX_FILE_SIZE=200 koodo-reader
+docker build -t bookgather .
+docker run -p 3001:3001 -v /path/to/uploads:/app/uploads -e MAX_FILE_SIZE=200 bookgather
 ```
 
 ### 5. 访问应用
@@ -136,7 +136,7 @@ uploads/
 
 1. **检查服务器日志**:
    ```bash
-   pm2 logs koodo-reader
+   pm2 logs bookgather
    ```
 
 2. **检查存储目录权限**:

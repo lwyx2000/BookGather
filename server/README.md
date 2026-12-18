@@ -1,6 +1,6 @@
-# Koodo Reader 服务器部署指南
+# BookGather 服务器部署指南
 
-这个目录包含了Koodo Reader的服务器端代码，用于支持Web版本的图书上传和管理功能。
+这个目录包含了BookGather的服务器端代码，用于支持Web版本的图书上传和管理功能。
 
 ## 环境要求
 
@@ -47,7 +47,7 @@ npm start
 
 ```bash
 npm install -g pm2
-pm2 start index.js --name koodo-server
+pm2 start index.js --name bookgather-server
 ```
 
 ## 部署步骤

@@ -1,5 +1,5 @@
 /**
- * 设置Koodo Reader服务器所需的目录结构
+ * 设置BookGather服务器所需的目录结构
  */
 
 const fs = require('fs');

@@ -134,7 +134,7 @@ class Login extends React.Component<LoginProps, LoginState> {
               </div>
               <div className="login-subtitle">
                 {this.props.t(
-                  "After three years of design and development, the mobile version of Koodo Reader is finally out"
+                  "After three years of design and development, the mobile version of BookGather is finally out"
                 )}
               </div>
               <div
@@ -259,7 +259,7 @@ class Login extends React.Component<LoginProps, LoginState> {
                 style={{ marginTop: "80px", marginBottom: "50px" }}
               >
                 {this.props.t(
-                  "Embark on your journey of exploration with Koodo Reader Pro"
+                  "Embark on your journey of exploration with BookGather Pro"
                 )}
               </div>
               <div className="login-option-box">
@@ -313,7 +313,7 @@ class Login extends React.Component<LoginProps, LoginState> {
                   </div>
                   <div className="login-term">
                     {this.props.t(
-                      "By clicking continue, you acknowledge that you have carefully read and agree to accept Koodo Reader's Terms of Service and Privacy Policy"
+                      "By clicking continue, you acknowledge that you have carefully read and agree to accept BookGather's Terms of Service and Privacy Policy"
                     )}
                   </div>
                 </div>
@@ -514,7 +514,7 @@ class Login extends React.Component<LoginProps, LoginState> {
                 style={{ marginTop: "80px", marginBottom: "50px" }}
               >
                 {this.props.t(
-                  "Embark on your journey of exploration with Koodo Reader Pro"
+                  "Embark on your journey of exploration with BookGather Pro"
                 )}
               </div>
               <div className="login-option-box">

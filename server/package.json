@@ -1,7 +1,7 @@
 {
-  "name": "koodo-reader-server",
+  "name": "bookgather-server",
   "version": "1.0.0",
-  "description": "Backend server for Koodo Reader book storage",
+  "description": "Backend server for BookGather book storage",
   "main": "index.js",
   "scripts": {
     "start": "node scripts/setup-dirs.js && node index.js",
@@ -11,12 +11,12 @@
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [
-    "koodo-reader",
+    "bookgather",
     "ebook",
     "server",
     "storage"
   ],
-  "author": "Koodo Reader",
+  "author": "BookGather",
   "license": "AGPL-3.0",
   "dependencies": {
     "cors": "^2.8.5",

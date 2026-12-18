@@ -28,7 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 # Metadata (SQLite + covers) is kept out of DATA_DIR so a file-listing reader
-# (e.g. Koodo) sharing the same ebook folder won't mistake library.db/covers for books.
+# (e.g. BookGather) sharing the same ebook folder won't mistake library.db/covers for books.
 META_DIR = os.environ.get("META_DIR", DATA_DIR)
 COVER_DIR = os.path.join(META_DIR, "covers")
 os.makedirs(DATA_DIR, exist_ok=True)

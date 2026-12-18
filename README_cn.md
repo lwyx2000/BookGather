@@ -1,6 +1,6 @@
 <div align="left">
 
-简体中文 | [हिंदी](https://github.com/koodo-reader/koodo-reader/blob/master/README_hi.md) |[Português](https://github.com/koodo-reader/koodo-reader/blob/master/README_pt.md) | [English](https://github.com/koodo-reader/koodo-reader/blob/master/README.md) | [Indonesian](https://github.com/koodo-reader/koodo-reader/blob/master/README_id.md)
+简体中文 | [हिंदी](https://github.com/lwyx2000/BookGather/blob/master/README_hi.md) |[Português](https://github.com/lwyx2000/BookGather/blob/master/README_pt.md) | [English](https://github.com/lwyx2000/BookGather/blob/master/README.md) | [Indonesian](https://github.com/lwyx2000/BookGather/blob/master/README_id.md)
 
 </div>
 
@@ -9,7 +9,7 @@
 </div>
 
 <h1 align="center">
-  Koodo Reader
+  BookGather
 </h1>
 
 <h3 align="center">
@@ -59,7 +59,7 @@
 
 - 桌面端：
   - 稳定版 (推荐下载)：[官网](https://koodoreader.com/zh)
-  - 开发版：[GitHub Release](https://github.com/koodo-reader/koodo-reader/releases/latest) （包含新功能和 bug 修复，但也可能引入更多未知 bug）
+  - 开发版：[GitHub Release](https://github.com/lwyx2000/BookGather/releases/latest) （包含新功能和 bug 修复，但也可能引入更多未知 bug）
 - 网页版：[前往](https://web.koodoreader.com)
 - 安卓版：[前往](https://koodoreader.com/zh/download)
 - iOS 版：[前往](https://koodoreader.com/zh/download)
@@ -67,19 +67,19 @@
 
 ```shell
 scoop bucket add extras
-scoop install extras/koodo-reader
+scoop install extras/bookgather
 ```
 
 - 使用 Homebrew 安装：
 
 ```shell
-brew install --cask koodo-reader
+brew install --cask bookgather
 ```
 
 - 使用 Docker 安装：
 
 ```bash
-docker run -d -p 80:80 --name koodo-reader ghcr.io/koodo-reader/koodo-reader:master
+docker run -d -p 80:80 --name bookgather ghcr.io/bookgather/bookgather:master
 ```
 
 ## 截图
@@ -130,7 +130,7 @@ docker run -d -p 80:80 --name koodo-reader ghcr.io/koodo-reader/koodo-reader:mas
 1. 将项目源码下载到本地
 
    ```
-   git clone https://github.com/koodo-reader/koodo-reader.git
+   git clone https://github.com/lwyx2000/BookGather.git
    ```
 
 2. cd 到项目文件夹，运行以下代码进入客户端模式

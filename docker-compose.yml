@@ -1,33 +1,33 @@
-# Koodo Reader 容器化部署
+# BookGather 容器化部署
 # 前端 nginx(8101) 反代 /api 到后端；后端容器监听 3001（不映射宿主，避开占用的宿主 3001）
 # 电子书通过 bind mount 落在宿主 /mnt/mydatac/ebook，容器重建/删除不丢书
 
 services:
-  koodo-web:
+  bookgather-web:
     build:
       context: .
       dockerfile: Dockerfile
-    image: koodo-web:local
-    container_name: koodo-web
+    image: bookgather-web:local
+    container_name: bookgather-web
     ports:
       - "8101:80"
     volumes:
       # APK 与 version.json 由 book-library-api 写入该宿主目录；
-      # koodo-web 只读挂载，供设置页 /apk/ 下载，换包无需重建镜像
+      # bookgather-web 只读挂载，供设置页 /apk/ 下载，换包无需重建镜像
       - /mnt/mydatac/book-library-apk:/usr/share/nginx/html/apk:ro
     depends_on:
-      koodo-server:
+      bookgather-server:
         condition: service_healthy
     networks:
-      - koodo-net
+      - bookgather-net
     restart: unless-stopped
 
-  koodo-server:
+  bookgather-server:
     build:
       context: .
       dockerfile: Dockerfile.server
-    image: koodo-server:local
-    container_name: koodo-server
+    image: bookgather-server:local
+    container_name: bookgather-server
     user: "1000:1000"
     volumes:
       # 宿主目录 -> 容器 /data/ebook；server 内 BOOKS_DIR = UPLOADS_DIR/ebook = /data/ebook
@@ -45,12 +45,12 @@ services:
       retries: 12
       start_period: 5s
     networks:
-      - koodo-net
+      - bookgather-net
     restart: unless-stopped
 
 # 53 上 Docker 预定义地址池已耗尽，显式指定固定子网绕过自动分配
 networks:
-  koodo-net:
+  bookgather-net:
     driver: bridge
     ipam:
       config:

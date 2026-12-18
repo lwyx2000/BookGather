@@ -1,8 +1,8 @@
-# Koodo Reader Server - API 接口与数据库设计文档
+# BookGather Server - API 接口与数据库设计文档
 
 ## 项目概述
 
-Koodo Reader Server 是一个基于 FastAPI + SQLAlchemy 的电子书阅读管理后端系统，支持多种电子书格式的上传、管理和阅读进度跟踪。
+BookGather Server 是一个基于 FastAPI + SQLAlchemy 的电子书阅读管理后端系统，支持多种电子书格式的上传、管理和阅读进度跟踪。
 
 ### 技术栈
 - **框架**: FastAPI 0.109.0
@@ -25,7 +25,7 @@ GET /api/health
 ```json
 {
   "status": "OK",
-  "message": "Koodo Reader API is running",
+  "message": "BookGather API is running",
   "version": "1.0.0"
 }
 ```
@@ -863,7 +863,7 @@ GET /api/kindle/formats
 ### 数据库概览
 
 - **数据库类型**: SQLite
-- **数据库文件**: `database/koodo.db`
+- **数据库文件**: `database/bookgather.db`
 - **ORM 框架**: SQLAlchemy 2.0.25
 - **连接方式**: 同步连接（pysqlite）
 
@@ -1234,7 +1234,7 @@ HOST=0.0.0.0
 PORT=8000
 
 # 数据库配置
-DATABASE_URL=sqlite+aiosqlite:///D:/pythonSpace/kood-reader-server/database/koodo.db
+DATABASE_URL=sqlite+aiosqlite:///D:/pythonSpace/kood-reader-server/database/bookgather.db
 
 # 文件存储配置
 MAX_FILE_SIZE=100  # MB
@@ -1248,7 +1248,7 @@ STORAGE_DIR=D:/pythonSpace/kood-reader-server/storage/books
 ```
 kood-reader-server/
 ├── database/
-│   └── koodo.db              # SQLite 数据库文件
+│   └── bookgather.db              # SQLite 数据库文件
 ├── storage/
 │   └── books/
 │       ├── epub/             # EPUB 格式书籍
@@ -1364,10 +1364,10 @@ curl "http://localhost:8000/api/tags/book/1"
 ## 八、常见问题
 
 ### Q1: 如何备份数据库？
-直接复制 `database/koodo.db` 文件即可。
+直接复制 `database/bookgather.db` 文件即可。
 
 ### Q2: 如何重置数据库？
-删除 `database/koodo.db` 文件，重启应用会自动创建新数据库。
+删除 `database/bookgather.db` 文件，重启应用会自动创建新数据库。
 
 ### Q3: 支持哪些电子书格式？
 epub, pdf, mobi, azw3, azw, txt, fb2, cbr, cbz, docx, html, md
@@ -1384,7 +1384,7 @@ alembic upgrade head
 
 **文档版本**: 1.1.0  
 **最后更新**: 2026-03-28  
-**适用版本**: Koodo Reader API 1.0.0
+**适用版本**: BookGather API 1.0.0
 
 ---
 

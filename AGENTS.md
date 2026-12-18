@@ -1,8 +1,8 @@
-# AGENTS.md - Agentic Coding Guidelines for Koodo Reader
+# AGENTS.md - Agentic Coding Guidelines for BookGather
 
 ## Project Overview
 
-Koodo Reader is a web-based ebook reader built with React and TypeScript. The project now uses:
+BookGather is a web-based ebook reader built with React and TypeScript. The project now uses:
 - **Frontend**: React 17 with TypeScript, Redux for state management
 - **Backend**: Python FastAPI + SQLite database (in `/backend` directory)
 - **Note**: Electron desktop app has been removed
@@ -10,7 +10,7 @@ Koodo Reader is a web-based ebook reader built with React and TypeScript. The pr
 ## Project Structure
 
 ```
-koodo-reader/
+bookgather/
 ├── backend/                 # Python FastAPI backend
 │   ├── app/
 │   │   ├── api/           # API endpoints

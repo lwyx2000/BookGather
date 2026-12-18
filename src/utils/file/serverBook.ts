@@ -1,5 +1,5 @@
 // 服务端电子书 → 本机阅读器。
-// 书籍文件本身就放在 /mnt/mydatac/ebook（koodo-server 的 /api/books/<key>.<ext> 可直读），
+// 书籍文件本身就放在 /mnt/mydatac/ebook（bookgather-server 的 /api/books/<key>.<ext> 可直读），
 // 所以这里只需构造 BookModel 并交给阅读器，无需重复上传。
 import Book from "../../models/Book";
 import { ConfigService } from "../../assets/lib/kookit-extra-browser.min";

@@ -9,7 +9,7 @@ pipeline {
     stages {
         stage('Checkout') {
             steps {
-                git url: 'git@github.com:lwyx2000/koodo-reader.git',
+                git url: 'git@github.com:lwyx2000/BookGather.git',
                      branch: 'master'
             }
         }
@@ -42,7 +42,7 @@ pipeline {
 
         // Android 包只在装了 Android SDK 的节点上构建；APK 不进 git，
         // 构建完成后和 version.json 一起落到宿主的 /mnt/mydatac/book-library-apk，
-        // 由 koodo-web 的 /apk/ 与 book-library-api 的 /download/ 同时对外分发。
+        // 由 bookgather-web 的 /apk/ 与 book-library-api 的 /download/ 同时对外分发。
         stage('Build Android APK') {
             when {
                 expression {
@@ -71,17 +71,17 @@ pipeline {
             steps {
                 sh '''
                     set -e
-                    DEPLOY_DIR=/home/sos/apps/koodo-reader-src
+                    DEPLOY_DIR=/home/sos/apps/bookgather-src
                     ssh -o StrictHostKeyChecking=no sos@192.168.3.53 "mkdir -p $DEPLOY_DIR"
-                    tar czf /tmp/koodo-src.tgz \
+                    tar czf /tmp/bookgather-src.tgz \
                       Dockerfile Dockerfile.server nginx.conf docker-compose.yml .dockerignore \
                       build/ server/index.js server/package.json server/package-lock.json server/scripts/ \
                       server/server.py server/Dockerfile deploy/docker-compose.yml
-                    scp -o StrictHostKeyChecking=no /tmp/koodo-src.tgz \
-                      sos@192.168.3.53:$DEPLOY_DIR/koodo-src.tgz
+                    scp -o StrictHostKeyChecking=no /tmp/bookgather-src.tgz \
+                      sos@192.168.3.53:$DEPLOY_DIR/bookgather-src.tgz
                     ssh -o StrictHostKeyChecking=no sos@192.168.3.53 \
-                      "cd $DEPLOY_DIR && tar xzf koodo-src.tgz && rm -f koodo-src.tgz"
-                    rm -f /tmp/koodo-src.tgz
+                      "cd $DEPLOY_DIR && tar xzf bookgather-src.tgz && rm -f bookgather-src.tgz"
+                    rm -f /tmp/bookgather-src.tgz
 
                     # 本次构建出了 APK 才上传，避免覆盖线上可用版本
                     if [ -f apk/book-library-debug.apk ]; then
@@ -101,7 +101,15 @@ pipeline {
                     set -e
                     ssh -o StrictHostKeyChecking=no sos@192.168.3.53 '
                         set -e
-                        cd /home/sos/apps/koodo-reader-src
+                        # 命名从 koodo 迁移到 bookgather：停掉旧容器（释放 8101/8102）并把旧部署目录挪走备份
+                        if [ -d /home/sos/apps/koodo-reader-src ]; then
+                          (cd /home/sos/apps/koodo-reader-src && docker compose down --remove-orphans --rmi local) || true
+                          (cd /home/sos/apps/koodo-reader-src/deploy && docker compose down --remove-orphans) || true
+                          mkdir -p /home/sos/backup
+                          mv /home/sos/apps/koodo-reader-src /home/sos/backup/koodo-reader-src.bak-rename-$(date +%Y%m%d%H%M%S) || true
+                        fi
+                        mkdir -p /home/sos/apps/bookgather-src
+                        cd /home/sos/apps/bookgather-src
                         mkdir -p /mnt/mydatac/ebook
                         mkdir -p /mnt/mydatac/book-library-apk
                         docker compose build

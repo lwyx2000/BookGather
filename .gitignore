@@ -9,7 +9,7 @@ mobile/android/.idea/
 __pycache__/
 *.pyc
 
-# Koodo Reader web (dev) ignores
+# BookGather web (dev) ignores
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies

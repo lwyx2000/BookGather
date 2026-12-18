@@ -1,7 +1,7 @@
 {
-  "name": "shijuan",
+  "name": "bookgather",
   "version": "1.9.0",
-  "description": "拾卷 · 个人书房 —— 电子书与实体书统一管理",
+  "description": "BookGather · 拾卷 · 个人书房 —— 电子书与实体书统一管理",
   "author": {
     "name": "App by Troye",
     "email": "feedback@koodoreader.com"
@@ -10,7 +10,7 @@
     "node": ">=20.0.0",
     "npm": ">=6.0.0"
   },
-  "repository": "https://github.com/koodo-reader/koodo-reader",
+  "repository": "https://github.com/lwyx2000/BookGather",
   "private": false,
   "resolutions": {
     "//": "See https://github.com/facebook/create-react-app/issues/11773",

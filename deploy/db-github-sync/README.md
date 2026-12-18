@@ -18,7 +18,7 @@
 ## 二、在 53 上安装
 
 ```bash
-cd /home/sos/apps/koodo-reader-src/deploy/db-github-sync
+cd /home/sos/apps/bookgather-src/deploy/db-github-sync
 ./install.sh git@github.com:<你的账号>/shijuan-db.git
 ```
 
@@ -65,9 +65,9 @@ python3 -c "import sqlite3;c=sqlite3.connect('library.db');print(c.execute('sele
 确认无误后停容器、替换文件、再启动：
 
 ```bash
-cd /home/sos/apps/koodo-reader-src/deploy && docker compose stop book-library-api
+cd /home/sos/apps/bookgather-src/deploy && docker compose stop book-library-api
 cp /tmp/shijuan-restore/library.db /mnt/mydatac/book-library-meta/library.db
-cd /home/sos/apps/koodo-reader-src/deploy && docker compose start book-library-api
+cd /home/sos/apps/bookgather-src/deploy && docker compose start book-library-api
 ```
 
 **替换前先备份当前文件**：`cp /mnt/mydatac/book-library-meta/library.db{,.bak-$(date +%Y%m%d)}`。

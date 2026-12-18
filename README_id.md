@@ -1,6 +1,6 @@
 <div align="left">
 
-[简体中文](https://github.com/koodo-reader/koodo-reader/blob/master/README_cn.md) | [हिंदी](https://github.com/koodo-reader/koodo-reader/blob/master/README_hi.md) |[Português](https://github.com/koodo-reader/koodo-reader/blob/master/README_pt.md) | [English](https://github.com/koodo-reader/koodo-reader/blob/master/README.md) | Indonesian
+[简体中文](https://github.com/lwyx2000/BookGather/blob/master/README_cn.md) | [हिंदी](https://github.com/lwyx2000/BookGather/blob/master/README_hi.md) |[Português](https://github.com/lwyx2000/BookGather/blob/master/README_pt.md) | [English](https://github.com/lwyx2000/BookGather/blob/master/README.md) | Indonesian
 
 </div>
 
@@ -9,7 +9,7 @@
 </div>
 
 <h1 align="center">
-  Koodo Reader
+  BookGather
 </h1>
 
 <h3 align="center">
@@ -60,25 +60,25 @@
 
 - Versi Desktop:
   - Versi stabil (Disarankan): [Unduh](https://koodoreader.com/en)
-  - Versi pengembang: [Unduh](https://github.com/koodo-reader/koodo-reader/releases/latest) (Memiliki fitur baru dan perbaikan bug, tetapi mungkin masih mengandung beberapa masalah yang belum diketahui)
+  - Versi pengembang: [Unduh](https://github.com/lwyx2000/BookGather/releases/latest) (Memiliki fitur baru dan perbaikan bug, tetapi mungkin masih mengandung beberapa masalah yang belum diketahui)
 - Versi Web: [Pratinjau](https://web.koodoreader.com)
 - Instal dengan Scoop:
 
 ```shell
 scoop bucket add extras
-scoop install extras/koodo-reader
+scoop install extras/bookgather
 ```
 
 - Instal dengan Homebrew:
 
 ```shell
-brew install --cask koodo-reader
+brew install --cask bookgather
 ```
 
 - Instal dengan Docker:
 
 ```bash
-docker run -d -p 80:80 --name koodo-reader ghcr.io/koodo-reader/koodo-reader:master
+docker run -d -p 80:80 --name bookgather ghcr.io/bookgather/bookgather:master
 ```
 
 ## Tangkapan Layar
@@ -129,7 +129,7 @@ Pastikan Anda telah menginstal yarn dan git.
 1. Unduh repositori:
 
    ```
-   git clone https://github.com/koodo-reader/koodo-reader.git
+   git clone https://github.com/lwyx2000/BookGather.git
    ```
 
 2. Masuk ke mode desktop:

@@ -160,7 +160,7 @@ class FeedbackDialog extends Component<
               style={{ color: "rgb(231, 69, 69)" }}
             >
               <Trans>
-                You're not using the latest version of Koodo Reader. Please
+                You're not using the latest version of BookGather. Please
                 update first
               </Trans>
               &nbsp;

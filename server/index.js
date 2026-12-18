@@ -480,7 +480,7 @@ app.get('/api/books', (req, res) => {
 app.get('/api/health', (req, res) => {
   res.json({ 
     status: 'OK', 
-    message: 'Koodo Reader Server is running',
+    message: 'BookGather Server is running',
     config: {
       booksDir: BOOKS_DIR,
       maxFileSize: `${MAX_FILE_SIZE / (1024 * 1024)}MB`
@@ -596,7 +596,7 @@ if (staticDir) {
 
 // 启动服务器
 app.listen(PORT, () => {
-  console.log(`Koodo Reader Server running on port ${PORT}`);
+  console.log(`BookGather Server running on port ${PORT}`);
   console.log(`API available at: http://localhost:${PORT}/api/health`);
   if (staticDir) {
     console.log(`Web app available at: http://localhost:${PORT}`);

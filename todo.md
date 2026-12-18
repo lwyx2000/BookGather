@@ -1,6 +1,6 @@
 # 前端未使用的后端接口待办清单
 
-对照文档 [API_AND_DATABASE.md](file:///d:/htmlspace/koodo-reader/API_AND_DATABASE.md) 与前端调用（src 下 axios/fetch），以下接口尚未在前端使用，需要补齐功能接入。
+对照文档 [API_AND_DATABASE.md](file:///d:/htmlspace/bookgather/API_AND_DATABASE.md) 与前端调用（src 下 axios/fetch），以下接口尚未在前端使用，需要补齐功能接入。
 
 ## 基础能力
 - [ ] 接入 GET /api/health，显示后端连通状态与版本信息
