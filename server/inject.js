@@ -1,5 +1,5 @@
 /* PDF 预览功能注入脚本 —— 以独立 <script> 注入 index.html，不改动主 SPA 的 JS/CSS。
- * 作用：在书库「书籍详情」弹窗的操作栏里，为本 PDF 增加「生成 EPUB 预览」按钮；
+ * 作用：在书库「书籍详情」弹窗的操作栏里，为本 PDF 增加「生成 EPUB 预览」「转换整本 EPUB」按钮；
  *       并注入一个入口打开「转换管理页」。 */
 (function () {
   var API = location.protocol + "//" + location.hostname + ":8119";
@@ -83,11 +83,43 @@
           });
       };
       actions.insertBefore(gen, actions.firstChild);
+
+      // 整本转换按钮 —— 与预览共用同一个后台串行队列
+      var full = makeBtn("转换整本 EPUB", "");
+      full.title = "整本 PDF 转成 EPUB（图片型逐页 OCR，较慢；后台串行排队），原 PDF 保留不动";
+      full.onclick = function (ev) {
+        ev.stopPropagation();
+        if (full.disabled) return;
+        full.disabled = true;
+        fetch(API + "/api/convert/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filename: fn })
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            full.disabled = false;
+            if (d.ok) {
+              var ahead = Number(d.ahead || 0);
+              var msg = d.dedup
+                ? "这本书的整本转换已在队列里了"
+                : "已开始整本转换" + (ahead > 0 ? "（前面还有 " + ahead + " 本，串行处理）" : "（马上开始）");
+              toast(msg + "，整本较慢请耐心等待；可在「转换记录」查看进度。");
+            } else {
+              toast("无法开始：" + (d.error || "未知错误"), true);
+            }
+          })
+          .catch(function (e) {
+            full.disabled = false;
+            toast("请求失败：" + e + "（转换服务未启动？）", true);
+          });
+      };
+      actions.insertBefore(full, gen.nextSibling);
     }
 
     // 转换管理页入口 —— 始终显示
     var mgr = makeBtn("转换记录", "");
-    mgr.title = "查看最近的 PDF 转换列表";
+    mgr.title = "查看 PDF 转换列表（预览 / 整本，含排队与进度）";
     mgr.onclick = function (ev) {
       ev.stopPropagation();
       window.open(API + "/", "_blank");

@@ -177,7 +177,7 @@ def _downscale_png(pixmap, max_width):
             return b""
 
 
-def _write_epub(out_path, chapters, src_title):
+def _write_epub(out_path, chapters, src_title, suffix="（预览）"):
     """Build a standard EPUB2 zip from (html, [images]) chapter list."""
     tmp = "%s.tmp.%s" % (out_path, uuid.uuid4().hex)
     try:
@@ -213,12 +213,13 @@ def _write_epub(out_path, chapters, src_title):
                 '<package xmlns="http://www.idpf.org/2007/opf" version="2.0" '
                 'unique-identifier="bookid">'
                 '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
-                '<dc:title>%s（预览）</dc:title><dc:language>zh-CN</dc:language>'
+                '<dc:title>%s%s</dc:title><dc:language>zh-CN</dc:language>'
                 '<dc:identifier id="bookid">urn:uuid:%s</dc:identifier>'
                 '</metadata>'
                 '<manifest>%s</manifest>'
                 '<spine>%s</spine></package>'
-            ) % (html.escape(src_title), uuid.uuid4().hex, "".join(manifest), "".join(spine))
+            ) % (html.escape(src_title), html.escape(suffix), uuid.uuid4().hex,
+                 "".join(manifest), "".join(spine))
             z.writestr("OEBPS/content.opf", opf.encode("utf-8"))
 
             nav_doc = (
@@ -238,21 +239,23 @@ def _write_epub(out_path, chapters, src_title):
 
 
 def convert(src_path, dest_dir, force=False, start=DEFAULT_START, pages=DEFAULT_PAGES,
-            preview=True, embed_images=True, progress=None):
-    """Convert a PDF into a preview EPUB.
+            preview=True, embed_images=True, progress=None, out_name=None):
+    """Convert a PDF into an EPUB (preview window, or the whole book when pages<=0).
 
     Returns dict: ok, epub_filename, epub_path, mode(text|ocr|mixed),
     pages_done, text_pages, image_pages, size, error. Original PDF untouched.
 
     progress: optional callable(done, total, page_no) invoked after each page
               (used by the background queue to report per-page progress).
+    out_name: optional explicit output file name (used for whole-book conversion
+              so it never clobbers an existing unrelated EPUB).
     """
     if not _HAS_FITZ:
         return {"ok": False, "error": "PyMuPDF not installed: " + _FITZ_ERR}
     if not os.path.isfile(src_path):
         return {"ok": False, "error": "source file not found"}
 
-    epub_name = target_epub_name(os.path.basename(src_path), preview=preview)
+    epub_name = out_name or target_epub_name(os.path.basename(src_path), preview=preview)
     out_path = os.path.join(dest_dir, epub_name)
     if not force and os.path.isfile(out_path) and os.path.getsize(out_path) > 0:
         return {"ok": True, "epub_filename": epub_name, "epub_path": out_path,
@@ -261,9 +264,13 @@ def convert(src_path, dest_dir, force=False, start=DEFAULT_START, pages=DEFAULT_
     try:
         doc = fitz.open(src_path)
         total = doc.page_count
-        # clamp the requested window into the document
-        s = max(1, int(start))
-        e = min(total, s + int(pages) - 1)
+        # pages <= 0 means "whole book" (整本转换)
+        if pages is None or int(pages) <= 0:
+            s, e = 1, total
+        else:
+            # clamp the requested window into the document
+            s = max(1, int(start))
+            e = min(total, s + int(pages) - 1)
         if s > total:
             return {"ok": False, "error": "start page %d beyond document (%d pages)" % (s, total)}
         src_title = os.path.splitext(os.path.basename(src_path))[0]
@@ -305,7 +312,7 @@ def convert(src_path, dest_dir, force=False, start=DEFAULT_START, pages=DEFAULT_
         if not chapters:
             return {"ok": False, "error": "no pages converted"}
 
-        _write_epub(out_path, chapters, src_title)
+        _write_epub(out_path, chapters, src_title, suffix=("（预览）" if preview else ""))
         if text_pages and image_pages:
             mode = "mixed"
         elif image_pages:
