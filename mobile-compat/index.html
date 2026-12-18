@@ -7,6 +7,35 @@
   </head>
   <body>
     <div id="app"></div>
+    <script>
+      // 兼容版诊断：老设备 WebView 若解析不了下面的脚本会白屏。
+      // 用普通脚本捕获错误并显示出来，方便定位；正常情况下这段不会显示任何东西。
+      (function () {
+        var shown = false;
+        function show(msg) {
+          if (shown) return;
+          shown = true;
+          try {
+            var d = document.createElement('div');
+            d.style.cssText = 'position:fixed;left:0;top:0;right:0;z-index:99999;background:#fff;color:#b00;font:14px/1.5 monospace;padding:12px;white-space:pre-wrap;word-break:break-all;max-height:60vh;overflow:auto';
+            d.textContent = '加载出错：\n' + msg + '\n\nWebView: ' + navigator.userAgent;
+            (document.body || document.documentElement).appendChild(d);
+          } catch (e) {}
+        }
+        window.addEventListener('error', function (e) {
+          show((e && e.message) || 'script error' + (e && e.filename ? ' @ ' + e.filename + ':' + e.lineno : ''));
+        }, true);
+        window.addEventListener('unhandledrejection', function (e) {
+          var r = e && e.reason;
+          show(r && r.message ? r.message : String(r));
+        });
+        // 8 秒后应用仍未挂载则提示（module 脚本被整个忽略时 error 事件可能不触发）
+        setTimeout(function () {
+          var app = document.getElementById('app');
+          if (app && !app.childNodes.length) show('应用脚本未能启动（可能是系统 WebView 版本过旧，不支持 module 脚本）');
+        }, 8000);
+      })();
+    </script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
