@@ -13,6 +13,16 @@ export interface AuthUser {
 
 const TOKEN_KEY = "sj_auth_token";
 const USER_KEY = "sj_auth_user";
+const REMEMBER_KEY = "sj_auth_remember";
+/** 记住账号的有效期：15 天 */
+const REMEMBER_DAYS = 15;
+const REMEMBER_MS = REMEMBER_DAYS * 24 * 60 * 60 * 1000;
+
+export interface RememberCred {
+  username: string;
+  password: string;
+  savedAt: number;
+}
 
 export function getAuthToken(): string {
   try {
@@ -52,6 +62,46 @@ export function clearAuth() {
   try {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+  } catch (e) {
+    // ignore
+  }
+}
+
+/** 读取记住的账号密码；超过 15 天自动清除并返回 null */
+export function getRemember(): RememberCred | null {
+  try {
+    const raw = localStorage.getItem(REMEMBER_KEY);
+    if (!raw) return null;
+    const cred = JSON.parse(raw) as RememberCred;
+    if (!cred || !cred.username || !cred.password || !cred.savedAt) {
+      localStorage.removeItem(REMEMBER_KEY);
+      return null;
+    }
+    if (Date.now() - cred.savedAt > REMEMBER_MS) {
+      localStorage.removeItem(REMEMBER_KEY);
+      return null;
+    }
+    return cred;
+  } catch (e) {
+    return null;
+  }
+}
+
+/** 保存账号密码用于自动登录，每次调用刷新保存时间 */
+export function saveRemember(username: string, password: string) {
+  try {
+    localStorage.setItem(
+      REMEMBER_KEY,
+      JSON.stringify({ username, password, savedAt: Date.now() } as RememberCred)
+    );
+  } catch (e) {
+    // ignore
+  }
+}
+
+export function clearRemember() {
+  try {
+    localStorage.removeItem(REMEMBER_KEY);
   } catch (e) {
     // ignore
   }

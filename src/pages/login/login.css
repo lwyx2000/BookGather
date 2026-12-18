@@ -294,6 +294,22 @@
   border-color: #9d5327;
   box-shadow: 0 0 0 3px rgba(157, 83, 39, 0.12);
 }
+.sj-auth-remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -2px 0 16px;
+  font-size: 13px;
+  color: var(--dr-ink-muted, #7a7264);
+  cursor: pointer;
+  user-select: none;
+}
+.sj-auth-remember input {
+  width: 15px;
+  height: 15px;
+  accent-color: #9d5327;
+  cursor: pointer;
+}
 .sj-auth-error {
   margin: -4px 0 14px;
   font-size: 13px;

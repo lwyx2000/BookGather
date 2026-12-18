@@ -14,7 +14,7 @@ import { showInfo } from './ui/confirm'
 import { allBooks, pendingCounts, saveBook, allPurged, getServerIds, compareRecency } from './db'
 import brandLogo from './assets/logo-shijuan.png'
 import { bootstrap, syncNow } from './sync'
-import { api, getBase, getToken, getAuthUser, clearAuth } from './api'
+import { api, getBase, getToken, getAuthUser, setAuth, clearAuth, getRemember, saveRemember, clearRemember } from './api'
 import { checkUpdate, downloadAndInstall, ignoreVersion } from './updater'
 import { haptic } from './haptics'
 import { theme, toggleTheme } from './theme'
@@ -508,6 +508,26 @@ function measureNav() {
 
 /* ---------- 同步：只在首页加载时请求一次后端 ---------- */
 onMounted(async () => {
+  // 启动时自动登录：无令牌但保存了有效账号（15 天内）时用账号密码换取新令牌
+  if (!authed.value) {
+    const cred = getRemember()
+    if (cred) {
+      try {
+        const res = await api.login(cred.username, cred.password)
+        if (res && res.token && res.user) {
+          setAuth(res.token, res.user)
+          saveRemember(cred.username, cred.password)
+          currentUser.value = res.user
+          authed.value = true
+        } else {
+          clearRemember()
+        }
+      } catch (e) {
+        // 账号密码错误（401）才清除记住信息；网络异常保留以便下次重试
+        if (e && e.status === 401) clearRemember()
+      }
+    }
+  }
   await bootstrap()
   await reload()
   // 连接探测 + 同步合并为首页加载时的这一次请求；不再定时轮询，也不随切后台/回前台重复请求。
@@ -553,6 +573,7 @@ function onLoginDone(user) {
 async function handleLogout() {
   await api.logout()
   clearAuth()
+  clearRemember()
   authed.value = false
   currentUser.value = null
   online.value = false

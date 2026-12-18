@@ -1,17 +1,21 @@
 import React, { useEffect, useState } from "react";
 import { useHistory } from "react-router-dom";
 import { login } from "../../services/libraryApi";
-import { getAuthToken, setAuth } from "../../services/auth";
+import {
+  getAuthToken,
+  setAuth,
+  getRemember,
+  saveRemember,
+  clearRemember,
+} from "../../services/auth";
 import "./login.css";
 
-/**
- * 拾卷账号登录页：账号密码由书库服务（8102）校验，
- * 默认管理员 sos / qwe123，登录成功后进入书房。
- */
+/** 拾卷账号登录页：账号密码由书库服务（8102）校验 */
 const AuthLogin: React.FC = () => {
   const history = useHistory();
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(() => getRemember()?.username || "");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(true);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -35,9 +39,11 @@ const AuthLogin: React.FC = () => {
       const res = await login(name, password);
       if (!res.token || !res.user) throw new Error("登录失败");
       setAuth(res.token, res.user);
+      if (remember) saveRemember(name, password);
+      else clearRemember();
       history.replace("/manager/ebooks");
     } catch (err) {
-      setError(err?.message || "登录失败，请稍后再试");
+      setError((err as Error)?.message || "登录失败，请稍后再试");
     } finally {
       setSubmitting(false);
     }
@@ -75,14 +81,19 @@ const AuthLogin: React.FC = () => {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
+        <label className="sj-auth-remember">
+          <input
+            type="checkbox"
+            checked={remember}
+            onChange={(e) => setRemember(e.target.checked)}
+          />
+          <span>记住账号（15 天内自动登录）</span>
+        </label>
         {error ? <div className="sj-auth-error">{error}</div> : null}
         <button className="sj-auth-submit" type="submit" disabled={submitting}>
           {submitting ? "正在登录…" : "登录"}
         </button>
-        <p className="sj-auth-hint">
-          首次使用可用默认管理员账号 <code>sos</code>，密码 <code>qwe123</code>，
-          登录后请到「我的」修改密码。
-        </p>
+        <p className="sj-auth-hint">账号由管理员分配，忘记密码请联系管理员。</p>
       </form>
     </div>
   );

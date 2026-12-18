@@ -1,6 +1,8 @@
 const DEFAULT_BASE = 'http://192.168.3.53:8102'
 const TOKEN_KEY = 'booklib.token'
 const USER_KEY = 'booklib.user'
+const REMEMBER_KEY = 'booklib.remember'
+const REMEMBER_MS = 15 * 24 * 60 * 60 * 1000 // 记住账号 15 天有效
 
 export function getToken() {
   try { return localStorage.getItem(TOKEN_KEY) || '' } catch (e) { return '' }
@@ -22,6 +24,31 @@ export function clearAuth() {
     localStorage.removeItem(TOKEN_KEY)
     localStorage.removeItem(USER_KEY)
   } catch (e) { /* ignore */ }
+}
+/** 记住的账号密码（15 天内有效，用于自动登录）；过期自动清除 */
+export function getRemember() {
+  try {
+    const raw = localStorage.getItem(REMEMBER_KEY)
+    if (!raw) return null
+    const cred = JSON.parse(raw)
+    if (!cred || !cred.username || !cred.password || !cred.savedAt) {
+      localStorage.removeItem(REMEMBER_KEY)
+      return null
+    }
+    if (Date.now() - cred.savedAt > REMEMBER_MS) {
+      localStorage.removeItem(REMEMBER_KEY)
+      return null
+    }
+    return cred
+  } catch (e) { return null }
+}
+export function saveRemember(username, password) {
+  try {
+    localStorage.setItem(REMEMBER_KEY, JSON.stringify({ username, password, savedAt: Date.now() }))
+  } catch (e) { /* ignore */ }
+}
+export function clearRemember() {
+  try { localStorage.removeItem(REMEMBER_KEY) } catch (e) { /* ignore */ }
 }
 function authHeaders() {
   const token = getToken()

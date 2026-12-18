@@ -1,13 +1,14 @@
 <script setup>
 import { ref } from 'vue'
-import { api, setAuth } from '../api'
+import { api, setAuth, getRemember, saveRemember, clearRemember } from '../api'
 import { haptic } from '../haptics'
 import brandLogo from '../assets/logo-shijuan.png'
 
 const emit = defineEmits(['done'])
 
-const username = ref('')
+const username = ref(getRemember()?.username || '')
 const password = ref('')
+const remember = ref(true)
 const error = ref('')
 const submitting = ref(false)
 
@@ -24,6 +25,8 @@ async function submit() {
     const res = await api.login(name, password.value)
     if (!res || !res.token || !res.user) throw new Error('登录失败')
     setAuth(res.token, res.user)
+    if (remember.value) saveRemember(name, password.value)
+    else clearRemember()
     haptic(10)
     emit('done', res.user)
   } catch (e) {
@@ -52,13 +55,15 @@ async function submit() {
         <span>密码</span>
         <input v-model="password" type="password" autocomplete="current-password" placeholder="请输入密码" @keyup.enter="submit" />
       </label>
+      <label class="login-remember">
+        <input type="checkbox" v-model="remember" />
+        <span>记住账号（15 天内自动登录）</span>
+      </label>
       <p v-if="error" class="login-error">{{ error }}</p>
       <button class="login-submit" :disabled="submitting" @click="submit">
         {{ submitting ? '正在登录…' : '登录' }}
       </button>
-      <p class="login-hint">
-        默认管理员账号 <code>sos</code>，密码 <code>qwe123</code>；普通账号由管理员在电脑端「用户管理」中创建并分配图书。
-      </p>
+      <p class="login-hint">账号由管理员分配，忘记密码请联系管理员。</p>
     </div>
   </div>
 </template>
@@ -120,6 +125,16 @@ async function submit() {
   box-sizing: border-box;
 }
 .login-field input:focus { border-color: var(--accent, #9d5327); box-shadow: 0 0 0 3px rgba(157, 83, 39, 0.12); }
+.login-remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -2px 0 14px;
+  font-size: 13px;
+  color: var(--muted, #7a7264);
+  user-select: none;
+}
+.login-remember input { width: 16px; height: 16px; accent-color: var(--accent, #9d5327); }
 .login-error { margin: -4px 0 12px; font-size: 13px; color: var(--danger, #932c1c); }
 .login-submit {
   width: 100%;

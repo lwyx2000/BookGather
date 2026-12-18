@@ -23,6 +23,7 @@ import {
 } from "../../services/libraryApi";
 import {
   clearAuth,
+  clearRemember,
   getAuthUser,
   isAdminUser,
   setAuthUser,
@@ -101,6 +102,7 @@ const MePage: React.FC<Props> = ({ handleSetting }) => {
     if (!window.confirm("确定退出登录吗？")) return;
     await logout();
     clearAuth();
+    clearRemember();
     window.location.hash = "#/login";
   };
 
@@ -372,6 +374,7 @@ const MePage: React.FC<Props> = ({ handleSetting }) => {
             toast.success("密码已修改，请重新登录");
             setTimeout(() => {
               clearAuth();
+              clearRemember();
               window.location.hash = "#/login";
             }, 600);
           }}
